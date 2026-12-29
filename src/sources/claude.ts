@@ -4,11 +4,27 @@ import * as path from 'node:path'
 import type { Session } from '../snapshot'
 import { nextNr, progressIn, reportIn, roleOf, stampSteps } from '../vendor/agents'
 import { isBookkeeping, nameOf } from '../vendor/draw'
-import type { Agent, Call, Step } from '../vendor/types'
+import type { Agent, Call, Eta, Step } from '../vendor/types'
 import { Burn, tokensIn } from './burn'
 import { folderIn, helpersIn } from './helpers'
 import type { HelperCall } from './helpers'
-import { GAP, Tail, describe, isInside, list, parse, readText, short, spoken, stat } from './util'
+import { GAP, Tail, withoutEta, describe, isInside, list, parse, readText, short, spoken, stat } from './util'
+
+const TIME = /(?:about |around |~|≈)?[ \t]*(\d{1,4}(?:\.\d)?)(?:[ \t]*(?:-|–|to)[ \t]*(\d{1,4}))?[ \t]*(minutes?|mins?|m|hours?|hrs?|h)\b/.source
+const SAID = [
+  // In a call's description, `Run the tests [ETA 25 min: tests, then the export]`: what is written there is kept word for word.
+  new RegExp(`\\[ETA:?[ \\t]*${TIME}[ \\t]*[:|,]?[ \\t]*([^\\]]*)\\]`, 'gi'),
+  // On a line of its own, `ETA: 25 min | tests, then the export`; Claude Code does not keep every one of these.
+  new RegExp(`^[ \\t>*_\`-]*ETA:[*_ \\t]*${TIME}[*_\`]*[ \\t]*(?:\\|[ \\t]*(.*))?$`, 'gim'),
+]
+/** When it says it will be done, the last word on it where there are several. */
+export const etaIn = (text: string, at: number): Eta | undefined => {
+  const found = SAID.flatMap(r => [...text.matchAll(r)]).sort((x, y) => x.index - y.index).at(-1)
+  if (!found) return undefined
+  // Of a range the later end: whoever comes back then finds it done.
+  const ms = Number(found[2] ?? found[1]) * (/^h/i.test(found[3]!) ? 3_600_000 : 60_000)
+  return ms > 0 && ms <= 86_400_000 ? { at, ms, left: short(found[4] ?? '', 90) } : undefined
+}
 
 const ASKS = /^(AskUserQuestion|ExitPlanMode)$/
 
@@ -34,6 +50,7 @@ export class Talk {
   percent: number | undefined
   percentAt: number | undefined
   doing = ''
+  eta: Eta | undefined
   helpers: HelperCall[] = []
   /** Where it changed files or ran commands, and when last: a conversation can work on a project it was not opened in. */
   readonly places = new Map<string, number>()
@@ -147,7 +164,10 @@ export class Talk {
     const isNew = this.turnEndedAt !== undefined || !this.turnAt
     if (isNew) this.begin(at)
     if (!isPersons) return
-    if (isNew && !this.isAgent) this.burn.reset()
+    if (isNew && !this.isAgent) {
+      this.burn.reset()
+      this.eta = undefined
+    }
     const words = short(spoken(text), 280)
     if (words) this.prompt = words
     this.taskAt = at
@@ -165,6 +185,7 @@ export class Talk {
     for (const x of content) {
       if (x?.type === 'text' && String(x.text ?? '').trim()) {
         this.said = String(x.text)
+        this.eta = etaIn(this.said, at) ?? this.eta
         const told = progressIn(this.said)
         if (told) {
           if (told.percent !== this.percent) this.percentAt = at
@@ -181,6 +202,7 @@ export class Talk {
 
   private used(id: string, tool: string, input: Record<string, unknown>, at: number): void {
     if (this.calls.some(c => c.id === id)) return
+    if (typeof input.description === 'string') this.eta = etaIn(input.description, at) ?? this.eta
     this.calls = [...this.calls, { id, tool, detail: describe(input), startedAt: at, state: 'läuft' as const }].slice(-60)
     if (!isBookkeeping(tool)) this.count += 1
     if (tool === 'SubagentHandback' && typeof input.message === 'string') this.handedIn = input.message
@@ -198,7 +220,7 @@ export class Talk {
     const place = file ? file.replace(/[\\/][^\\/]*$/, '') : folderIn(command)
     if (place) this.going.set(id, place)
     const found = /^(Bash|PowerShell|Monitor)$/.test(tool) ? helpersIn(command) : []
-    found.forEach(({ brand, brief }, i) => this.helpers.push({ id: i ? `${id}#${i}` : id, call: id, brand, session: this.id, description: found.length > 1 ? '' : short(String(input.description ?? ''), 90), brief: short(brief, 900), folder: folderIn(command), startedAt: at }))
+    found.forEach(({ brand, brief }, i) => this.helpers.push({ id: i ? `${id}#${i}` : id, call: id, brand, session: this.id, description: found.length > 1 ? '' : short(withoutEta(String(input.description ?? '')), 90), brief: short(brief, 900), folder: folderIn(command), startedAt: at }))
     // Of those that are over the last ones do; one still running is never let go.
     const over = this.helpers.filter(h => h.endedAt !== undefined).slice(-20)
     this.helpers = this.helpers.filter(h => h.endedAt === undefined || over.includes(h))
@@ -350,6 +372,7 @@ export class Claude {
         calls: t.count,
         recent: t.calls.slice(-3),
         ...(t.burn.tokens && { tokens: t.burn.tokens }),
+        ...(!isOver && t.eta && { eta: t.eta }),
         ...(t.percent !== undefined && { percent: t.percent, percentAt: t.percentAt, doing: t.doing }),
         ...(isOver && { report: short(reportIn(answer), 160), answer: answer.slice(0, 60_000) }),
         ...(isOver && (endedAt ?? 0) < talk.taskAt && { isPast: true as const }),
@@ -376,6 +399,7 @@ export class Claude {
         outcome: isBusy ? (talk.isCutOff ? 'API-Fehler' : '') : talk.outcome || (talk.turnAt ? 'fertig' : ''),
         stepsBefore: talk.stepsBefore,
         ...(talk.stepAt !== undefined && { stepAt: talk.stepAt }),
+        ...(isBusy && talk.eta && { eta: talk.eta }),
       },
       steps: talk.steps,
       running: [

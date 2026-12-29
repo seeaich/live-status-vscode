@@ -10,8 +10,8 @@ import { wayAlt, wayCard } from '../vendor/roadmap'
 import type { Call, CardId } from '../vendor/types'
 import { BELL_W, FOLD_W, LOOK_W, SIZES, SWITCH_H, SWITCH_W, SWITCH_X, askCard, bellSvg, firstFit, llmCard, lookSvg, projectCard, switchSvg, unfoldSvg } from './cards'
 import type { UsageSize } from './cards'
-import { AGENT_H, agentBox, agentWords, boxWidth, groupHeight, groupSvg } from './crew'
-import { agentsOf, burnText, burnTold, crewOf, freshIn, ideasOf } from './model'
+import { AGENT_H, BACK_H, backSvg, agentBox, agentWords, boxWidth, groupHeight, groupSvg } from './crew'
+import { agentsOf, backOf, burnText, burnTold, crewOf, freshIn, ideasOf } from './model'
 
 declare const acquireVsCodeApi: () => { postMessage(m: FromPanel): void; getState(): any; setState(s: unknown): void }
 const vscode = acquireVsCodeApi()
@@ -211,7 +211,8 @@ const draw = (): void => {
   const noted = isNoted ? noteOf(selected).height : 0
   const next = isNextWide ? work.next.slice(0, 30) : []
   const folds = (work.next.length ? 1 : 0) + (ticked ? 1 : 0)
-  const fixed = HEAD_H + groups.reduce((n, _, i) => n + groupHeight(i === 0), 0) + rows.length * AGENT_H + (folds || behind.length ? 6 : 0) + (folds + behind.length + next.length + (hidden ? 1 : 0)) * ITEM_H + FOOT_H + noted
+  const back = backOf(shown, asking, at)
+  const fixed = HEAD_H + (back ? BACK_H : 0) + groups.reduce((n, _, i) => n + groupHeight(i === 0), 0) + rows.length * AGENT_H + (folds || behind.length ? 6 : 0) + (folds + behind.length + next.length + (hidden ? 1 : 0)) * ITEM_H + FOOT_H + noted
 
   const pictures = s.pictures
   const index = Math.max(0, pictures.findIndex(p => p.path === leafed))
@@ -240,6 +241,7 @@ const draw = (): void => {
       ],
     },
   ]
+  if (back) agentLines.push(one('back', backSvg(W, back), BACK_H, [back.text, back.note].filter(Boolean).join(', ')))
   const boxW = boxWidth(art)
   groups.forEach(({ brand, own, model, total }, i) => {
     agentLines.push(one(`group-${brand}`, groupSvg(W, brand, own.length, model, i === 0, total), groupHeight(i === 0), `${brand}: ${own.length}${total ? `, ${burnText(total)} tokens together` : ''}`))

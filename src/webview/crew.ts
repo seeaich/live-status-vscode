@@ -4,6 +4,7 @@ import { ROLE, BRAND, figureIn, isBusy, restText } from '../vendor/agents'
 import { AMBER, GREEN, PAD, RED, fit, slab, svg, text, ticking, widthOf } from '../vendor/draw'
 import type { Brand, Mood, Role, Row, Tokens } from '../vendor/types'
 import { burnText } from './model'
+import type { Back } from './model'
 
 const ICON: Record<Role, string> = {
   chef: '<path d="M3.500 8l4.500 4L12 5l4 7 4.500-4-1.700 10.500H5.200z"/>',
@@ -28,6 +29,16 @@ const MARK: Record<Brand, string> = {
 }
 export const markOf = (x: number, y: number, k: number, brand: Brand, isAwake: boolean): string =>
   `<g transform="translate(${x} ${y}) scale(${k})"${isAwake ? '' : ' opacity=".5"'}>${MARK[brand].replaceAll('class="b', `class="${brand}`)}</g>`
+
+export const BACK_H = 30
+/** When to come back, right under the card's name. */
+export const backSvg = (W: number, b: Back): string => {
+  const cls = b.isLate ? 'wait' : 'ok'
+  const from = PAD + 21 + widthOf(b.text, 13) * 1.03 + 9
+  const room = W - PAD - from
+  return svg(W, BACK_H, { ok: GREEN, wait: AMBER }, `${slab(W, BACK_H)}<circle class="${cls}-l" cx="${PAD + 7}" cy="11.500" r="6" stroke-width="1.500"/><path class="${cls}-l" d="M${PAD + 7} 8.200v3.500l2.300 1.500" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"/>
+${text(PAD + 21, 16, b.text, { size: 13, weight: 600 })}${b.note && room > 40 ? text(from, 16, fit(b.note, 12, room), { size: 12, cls: 's' }) : ''}`)
+}
 
 /** The first group stands right under the card's name, the others under a line. */
 export const groupHeight = (isFirst: boolean): number => (isFirst ? 23 : 31)

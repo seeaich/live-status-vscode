@@ -10,7 +10,7 @@ export const short = (s: string, max: number): string => {
 export const spoken = (s: string): string =>
   s
     .replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, ' ')
-    .replace(/<(environment_context|user_instructions|ide_[a-z_]+|t3_context|local-command-[a-z]+|command-(?:message|name))\b[^>]*>[\s\S]*?<\/\1>/g, ' ')
+    .replace(/<(environment_context|user_instructions|[a-z]+_instructions?|ide_[a-z_]+|t3_context|local-command-[a-z]+|command-(?:message|name))\b[^>]*>[\s\S]*?<\/\1>/g, ' ')
     .replace(/<\/?[A-Za-z_][\w-]*(?:\s[^<>]*)?>/g, ' ')
     .trim()
 
@@ -22,6 +22,9 @@ export const isInside = (path: string, root: string): boolean => {
   return a === b || a.startsWith(`${b}/`)
 }
 
+/** The panel shows the time by itself; beside the task it would stand there twice. */
+export const withoutEta = (s: string): string => s.replace(/\s*\[ETA\b[^\]]*\]/gi, '')
+
 const fileName = (p: string): string => p.split(/[\\/]/).slice(-2).join('/')
 /** The one argument of a call that says what it is doing. */
 export const describe = (input: Record<string, unknown>): string => {
@@ -31,7 +34,7 @@ export const describe = (input: Record<string, unknown>): string => {
   }
   const path = str('file_path', 'notebook_path', 'AbsolutePath', 'TargetFile', 'DirectoryPath')
   if (path) return short(fileName(path), 90)
-  return short(str('toolSummary', 'description', 'title', 'command', 'CommandLine', 'pattern', 'Query', 'query', 'url', 'skill'), 90)
+  return short(withoutEta(str('toolSummary', 'description', 'title', 'command', 'CommandLine', 'pattern', 'Query', 'query', 'url', 'skill')), 90)
 }
 
 export const stat = async (path: string): Promise<{ mtimeMs: number; size: number } | null> => fs.stat(path).catch(() => null)

@@ -44,6 +44,9 @@ export type Step = {
 export type Role =
   | 'chef' | 'suche' | 'code' | 'test' | 'plan' | 'design' | 'grafik' | 'ton' | 'text' | 'daten' | 'spiel' | 'technik' | 'allround'
 
+/** When somebody at work said they would be done, how long from then, and what was left. */
+export type Eta = { at: number; ms: number; left: string }
+
 /** What a run has used: text new to the model, text it wrote, and text it went over again from its cache. */
 export type Tokens = { read: number; written: number; cached: number; isPartial?: true }
 
@@ -74,6 +77,7 @@ export type Agent = {
   calls?: number
   recent?: Call[]
   tokens?: Tokens
+  eta?: Eta
   // Finished before the person's newest task: no longer listed.
   isPast?: true
 }
@@ -122,6 +126,7 @@ export type Status = {
   // The plan's finished steps as the turn began, and when one was last finished.
   stepsBefore?: number
   stepAt?: number
+  eta?: Eta
   // The agent whose call waits for approval; absent for the main conversation's.
   askedBy?: string
 }

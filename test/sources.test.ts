@@ -5,7 +5,7 @@ import * as path from 'node:path'
 import { test } from 'node:test'
 
 import { Engine } from '../src/engine'
-import { Claude, Talk } from '../src/sources/claude'
+import { Claude, Talk, etaIn } from '../src/sources/claude'
 import { Codex, Run, limitsIn } from '../src/sources/codex'
 import { Conversation } from '../src/sources/gemini'
 import { mergeGuests, numbered } from '../src/sources/guests'
@@ -426,4 +426,38 @@ test('gemini: tokens beside each answer', () => {
   assert.deepEqual(c.burn.tokens, { read: 16700, written: 1000, cached: 13000 })
   c.add({ type: 'USER_INPUT', created_at: at(9), content: 'Again' })
   assert.equal(c.burn.tokens, undefined)
+})
+
+test('its own word on when it will be done is read, and nothing that only looks like it', () => {
+  const min = (t: string): number | undefined => { const e = etaIn(t, 5); return e && e.ms / 60_000 }
+  assert.deepEqual(etaIn('Starting.\n\nETA: 25 min | tests and the export left\n', 5), { at: 5, ms: 1_500_000, left: 'tests and the export left' })
+  assert.deepEqual(['ETA: 5 min', '**ETA: 10 min** | x', 'ETA: ~8 minutes', 'ETA: 10-15 min | x', 'ETA: 10 to 20 min', 'ETA: 1.5 h | x', 'eta: 3 min', 'ETA: 9 min\nmore\nETA: 4 min | end'].map(min), [5, 10, 8, 15, 20, 90, 3, 4])
+  assert.deepEqual(etaIn('Run the tests [ETA 25 min: tests, then the export]', 5), { at: 5, ms: 1_500_000, left: 'tests, then the export' })
+  assert.deepEqual(['x [ETA 5 min]', 'x [ETA: ~8 min | y]', 'x [ETA 10-15 min: y]', 'x [eta 2 h, y]', '[ETA 9 min: a] then [ETA 4 min: b]'].map(min), [5, 8, 15, 120, 4])
+  assert.deepEqual(['x [ETA soon]', 'x [ETA <minutes> min: y]', 'beta 5 min', 'x ETA 5 min'].map(min), Array(4).fill(undefined))
+  assert.deepEqual(['The ETA: 5 min', 'ETA: soon', 'ETA: 0 min', 'ETA: 99999 min', 'ETA: <minutes> min | <what is left>', 'ETA 5 min', 'ETA: 5 mints of tea are left'].map(min), Array(7).fill(undefined))
+})
+
+test('an ETA holds for the job it was said for', () => {
+  const t = talkOf(person(0, 'Go'), { ...says(5, 'ETA: 10 min | all of it'), message: { model: 'm', stop_reason: 'tool_use', content: [{ type: 'text', text: 'ETA: 10 min | all of it' }] } }, uses(6, 'a', 'Bash', { command: 'x' }))
+  assert.equal(t.eta?.ms, 600_000)
+  t.add(result(7, 'a'))
+  t.add(person(8, 'Also this'))
+  assert.equal(t.eta?.at, T0 + 5000, 'a message in the middle leaves it')
+  t.add(says(9, 'Done.'))
+  t.add(person(20, 'Next'))
+  assert.equal(t.eta, undefined)
+})
+
+test('what the tools put before a message is not what the person said', () => {
+  assert.equal(spoken('<browser_instruction># Claude in Chrome browser automation\n\nYou have access</browser_instruction>\nFix the total'), 'Fix the total')
+  assert.equal(spoken('<pasted_content id="6e0f">\nBuild it\n</pasted_content>'), 'Build it')
+})
+
+test('an ETA in the description of a call counts, and is not told twice', () => {
+  const t = talkOf(person(0, 'Go'), uses(5, 'a', 'Bash', { command: 'npm test', description: 'Run the tests [ETA 12 min: tests, then the export]' }))
+  assert.deepEqual(t.eta, { at: T0 + 5000, ms: 720_000, left: 'tests, then the export' })
+  assert.equal(t.calls.at(-1)?.detail, 'Run the tests')
+  t.add(uses(6, 'b', 'Bash', { command: 'ls', description: 'List files' }))
+  assert.equal(t.eta?.ms, 720_000, 'a call without one leaves it')
 })

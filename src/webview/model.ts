@@ -30,6 +30,11 @@ export const plainly = (doing: string): string => {
   const act = ACTS.find(([name]) => name.test(tool.trim()))?.[1]
   if (!act) return rest.length ? `${tool}: ${rest.join(' ')}` : doing
   const what = rest.map((x, i) => (i ? x : x.replace(/^cd\s+(?:"[^"]*"|\S+?)\s*(?:&&|;)\s*/, ''))).filter(Boolean).join(' ')
+  // A wait says how long it is, not what it is made of.
+  const wait = act === 'Running' && /^sleep (\d+)\b/.exec(what)
+  if (wait) return Number(wait[1]) < 60 ? 'Waiting a moment' : `Waiting up to ${Math.round(Number(wait[1]) / 60)} min, then checking`
+  // Claude's own words for a command are a sentence already: "Run the tests".
+  if (act === 'Running' && /^[A-Z][a-z]+ [a-z]/.test(what)) return what
   // "Running x" and "Reading x" are sentences; after a longer phrase the rest stands by itself.
   return what ? `${act}${act.includes(' ') ? ': ' : ' '}${what}` : act
 }
@@ -48,6 +53,27 @@ export const burnTold = (t: Tokens | undefined): string =>
   !freshIn(t) ? '' : `${t!.isPartial ? 'At least ' : ''}${countText(freshIn(t))} tokens: ${countText(t!.read)} read, ${countText(t!.written)} written.${t!.cached ? ` Another ${countText(t!.cached)} re-read from cache, which counts for far less.` : ''}`
 const added = (all: (Tokens | undefined)[]): Tokens =>
   all.reduce<Tokens>((n, t) => (t ? { read: n.read + t.read, written: n.written + t.written, cached: n.cached + t.cached, ...((n.isPartial || t.isPartial) && { isPartial: true as const }) } : n), { read: 0, written: 0, cached: 0 })
+
+/** When to come back: once every conversation at work here has said when it will be done, the last of them. */
+export type Back = { text: string; note: string; isLate: boolean }
+/** On this computer's own clock and time zone, with the day once it is another one. */
+export const clockOf = (at: number, now: number): string => {
+  const days = Math.round((new Date(at).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000)
+  const day = days === 0 ? '' : days === 1 ? ' tomorrow' : days === -1 ? ' yesterday' : ` ${new Date(at).toLocaleDateString([], { weekday: 'long' })}`
+  return new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/[AP]M/, x => x.toLowerCase()) + day
+}
+export const backOf = (shown: Session[], asking: number, now: number, clock = clockOf): Back | null => {
+  const busy = shown.filter(isAtWork)
+  const said = busy.flatMap(x => (x.status.eta ? [x.status.eta] : [])).sort((a, b) => b.at + b.ms - a.at - a.ms)
+  const last = said[0]
+  // What waits for the person is said elsewhere, and louder.
+  if (asking || !last) return null
+  const end = last.at + last.ms
+  if (end <= now) return { text: 'Running over', note: `was due ${clock(end, now)}`, isLate: true }
+  // Far off, a time to the minute would promise too much.
+  const step = end - now > 600_000 ? 300_000 : 60_000
+  return { text: `Back around ${clock(Math.ceil(end / step) * step, now)}`, note: said.length < busy.length ? `${said.length} of ${busy.length} chats gave a time` : last.left, isLate: false }
+}
 
 export const since = (ms: number): string => {
   const min = Math.max(0, Math.floor(ms / 60_000))

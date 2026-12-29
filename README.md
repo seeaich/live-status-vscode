@@ -28,7 +28,7 @@ It needs VS Code 1.106 or newer. It is built and used on Windows; macOS and Linu
 | Card | What is on it |
 |---|---|
 | **LLMs** | One box each for Claude, Codex and Gemini: how many are working here, or in which other project, and how much of the plan is used. The switch beside the title picks one line, three boxes, or every limit with its reset. |
-| **Agents** | Every working Claude chat, its subagents, and Codex and Gemini runs, grouped under their LLM. Each has its task, current step, tokens, clock and time left. The colour tells the job, whichever LLM does it. Click one for its last steps and report. |
+| **Agents** | When to come back, if Claude gave a time (see [below](#when-to-come-back-optional)). Every working Claude chat, its subagents, and Codex and Gemini runs, grouped under their LLM. Each has its task, current step, tokens, clock and time left. The colour tells the job, whichever LLM does it. Click one for its last steps and report. |
 | **Project** | How far your plan is, in its own words. Click for all phases. |
 | **Waiting for you** | Only there when your plan says something waits for you. |
 | **Suggestions** | `SUGGESTION:` lines in agents' reports. Click to review them. |
@@ -70,6 +70,22 @@ window.PLAN = {
 ```
 
 It is read as data and never run. Ask Claude to keep it up to date as it works; that costs a few tokens, unlike the panel.
+
+## When to come back (optional)
+
+So you can walk away: the Agents card says "Back around 9:45 am" and what is left, and the status bar at the bottom says it too. It is your computer's own time. With several chats at work it goes by the last one, and it turns to "Running over" when the time has passed.
+
+The time comes from Claude, because the panel cannot know it: how long earlier jobs took was off by about three times when tried on past chats. Add this to `CLAUDE.md`; it costs a few tokens each time:
+
+```text
+On any job likely to take over 3 minutes, end the description of a shell call with
+[ETA <minutes> min: <what is left, at most 8 words>] as soon as the plan is clear, and again at each milestone or when it
+changes by more than a quarter. Count tests, waiting and subagents. If unsure, give the longer time. If you will need me
+before the end, give the time to that point and say so, such as [ETA 10 min: then your OK on the export]. Put this rule
+in the task of every subagent.
+```
+
+It is Claude's own estimate, and often a little short, so treat it as rough. Codex and Gemini runs give no time of their own.
 
 ## Better progress from subagents (optional)
 

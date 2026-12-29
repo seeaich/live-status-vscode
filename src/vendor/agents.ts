@@ -2,7 +2,7 @@
 // The agents: who is at work, on what, and how long they still need.
 // Pure functions. A figure's markup holds no clock, so it stays the same from second to
 // second and its animation runs on undisturbed; everything that changes is in `rowSvg`.
-import type { Agent, Brand, Call, Item, Mood, Role, Row, Status, Step } from './types'
+import type { Eta, Agent, Brand, Call, Item, Mood, Role, Row, Status, Step } from './types'
 import { AMBER, BAR_H, CLAY as HANDS_ON, GREEN, HEAD_H, PAD, RED, TEXT_X, cardHead, fit, fold, inked, labelOf, isDark, nameOf, rail, segments, slab, station, svg, text, time, widthOf, wrap } from './draw'
 import type { Pair } from './draw'
 import { hexOf, mix, rgbIn } from '../theme'
@@ -119,11 +119,19 @@ export const median = (list: number[]): number | undefined => {
 
 export type Rest = Row['rest']
 
+/** From its own word on when it will be done. */
+export const restOfEta = (startedAt: number, eta: Eta, now: number): Rest => {
+  const end = eta.at + eta.ms
+  const from = Math.min(startedAt, eta.at)
+  return { ms: end - now, share: Math.max(0, Math.min(0.95, (now - from) / (end - from))) }
+}
+
 /**
  * An estimate. An agent's own percentage, from 20 % on, is carried forward at the pace so far; early on, how long agents
  * of its type usually took counts for more. With neither there is none.
  */
 export const restOf = (a: Agent, now: number, typical: number | undefined): Rest => {
+  if (a.eta) return restOfEta(a.startedAt, a.eta, now)
   const elapsed = Math.max(0, now - a.startedAt)
   const share = (a.percent ?? 0) / 100
   const own = share >= 0.2 && a.percentAt !== undefined ? Math.max(1, a.percentAt - a.startedAt) / share : undefined
@@ -208,7 +216,7 @@ export const rowsOf = (
       note: asks ? step || s.prompt : step ? tool : s.prompt,
       clock: time(now - s.turnStartedAt),
       ticks: now - s.turnStartedAt,
-      rest: restOfPlan(s, steps, now),
+      rest: s.eta ? restOfEta(s.turnStartedAt, s.eta, now) : restOfPlan(s, steps, now),
     })
   } else {
     rows.push({

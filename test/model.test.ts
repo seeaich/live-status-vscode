@@ -8,8 +8,8 @@ import { modelName } from '../src/vendor/draw'
 import type { Agent, Role } from '../src/vendor/types'
 import { contrast, groundOf, rgbIn } from '../src/theme'
 import { askCard, llmCard, projectCard, stateOf } from '../src/webview/cards'
-import { agentBox, agentWords, groupSvg } from '../src/webview/crew'
-import { burnText, burnTold, countText, crewOf, ideasOf, plainly } from '../src/webview/model'
+import { agentBox, agentWords, backSvg, groupSvg } from '../src/webview/crew'
+import { backOf, burnText, burnTold, clockOf, countText, crewOf, ideasOf, plainly } from '../src/webview/model'
 
 const now = Date.now()
 const session = (id: string, isBusy: boolean): Session => ({ id, title: `Chat ${id}`, folder: 'F', cwd: 'C:\\F', model: '', status: { phase: isBusy ? 'denkt' : 'bereit', prompt: 'p', turnStartedAt: now - 9000, ...(!isBusy && { turnEndedAt: now - 5000 }), calls: 1, outcome: '' }, steps: [], running: [], recent: [], agents: [], taskAt: now - 9000, updatedAt: now })
@@ -178,4 +178,45 @@ test('each agent shows its tokens, and each LLM what its agents used together', 
   assert.ok(!agentWords(100, { ...lead!, name: 'A long name for a chat', clock: '1:23:45' }, '').includes('100k'))
   assert.ok(groupSvg(300, 'claude', 2, 'Opus 5.6', true, c.burnt.claude).includes('102k tokens'))
   assert.ok(!/NaN|undefined/.test(groupSvg(220, 'claude', 2, 'Opus 5.6', false) + agentWords(130, c.rows[3]!, 'M')))
+})
+
+test('when to come back is the last of those at work, and silent when one waits for the person', () => {
+  const T = Date.parse('2026-12-28T10:00:00Z')
+  const at = (ms: number): string => new Date(ms).toISOString().slice(11, 16)
+  const with_ = (id: string, min?: number, left = 'tests left'): Session => { const s = session(id, true); if (min) s.status = { ...s.status, eta: { at: T, ms: min * 60_000, left } }; return s }
+  const back = (all: Session[], now = T, asking = 0): string => { const b = backOf(all, asking, now, at); return b ? `${b.text}, ${b.note}` : '' }
+  assert.equal(back([with_('a', 22)]), 'Back around 10:25, tests left')
+  assert.equal(back([with_('a', 22)], T + 15 * 60_000), 'Back around 10:22, tests left')
+  assert.equal(back([with_('a', 22), with_('b', 41, 'the export')]), 'Back around 10:45, the export')
+  assert.equal(back([with_('a', 22), with_('b')]), 'Back around 10:25, 1 of 2 chats gave a time')
+  assert.equal(back([with_('a', 22)], T + 23 * 60_000), 'Running over, was due 10:22')
+  assert.deepEqual([back([with_('a', 22)], T, 1), back([with_('a')]), back([session('c', false)])], ['', '', ''])
+  const [lead] = crewOf(snap([with_('a', 10)]), T + 5 * 60_000).rows
+  assert.equal(Math.round(lead!.rest.ms! / 60_000), 5)
+  for (const W of [220, 340]) assert.ok(!/NaN|undefined/.test(backSvg(W, { text: 'Back around 10:25 am', note: 'a <b> & "c"', isLate: false })))
+})
+
+test('a wait says how long it is', () => {
+  assert.equal(plainly('Command · sleep 590; tail -12 x.log'), 'Waiting up to 10 min, then checking')
+  assert.equal(plainly('Command · sleep 5 && ls'), 'Waiting a moment')
+  assert.equal(plainly('Command · python sleep.py'), 'Running python sleep.py')
+  assert.equal(plainly('Command · Package it, run the checks'), 'Package it, run the checks')
+})
+
+test('a time of day is this computer\'s own, never UTC, and names another day', () => {
+  const was = process.env.TZ
+  const at = Date.parse('2026-12-29T00:55:00Z'), H = 3_600_000
+  const plain = (ms: number, now = at): string => clockOf(ms, now).replace(/\s/g, ' ')
+  try {
+    process.env.TZ = 'Australia/Perth'
+    assert.match(plain(at), /^0?8:55( am)?$/)
+    assert.match(plain(at + 16 * H), /^0?0?(12)?:55( am)? tomorrow$/)
+    assert.match(plain(at - 9 * H), /^(11|23):55( pm)? yesterday$/)
+    assert.match(plain(at + 72 * H), /:55( am)? \S+$/)
+    process.env.TZ = 'Australia/Sydney'
+    assert.match(plain(at), /^11:55( am)?$/)
+  } finally {
+    if (was === undefined) delete process.env.TZ
+    else process.env.TZ = was
+  }
 })
