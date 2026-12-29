@@ -1,0 +1,14 @@
+src/**
+test/**
+node_modules/**
+build-status/**
+docs/**
+dist/test/**
+dist/preview/**
+*.mjs
+tsconfig.json
+.gitignore
+**/*.vsix
+_helper/**
+build-status/**
+images/**

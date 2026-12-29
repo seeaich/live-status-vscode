@@ -1,0 +1,25 @@
+/* Hallmark · redesign: polish · scope: app · theme: the editor's own · genre: modern-minimal */
+:root {
+  --focus: var(--vscode-focusBorder, #0078d4);
+  --line: color-mix(in srgb, var(--vscode-foreground, #888) 20%, transparent);
+  --radius-card: 10px;
+  --radius-control: 6px;
+  --gap: 8px;
+  --dur-short: 150ms;
+}
+html, body { margin: 0; padding: 0; background: transparent; overflow-x: clip; }
+body { padding: var(--gap) 10px; }
+#panel { display: flex; flex-direction: column; gap: var(--gap); min-width: 220px; }
+.card { position: relative; flex: none; margin: 0; }
+.line { display: flex; }
+.piece { display: block; flex: none; margin: 0; padding: 0; border: 0; background: none; overflow: hidden; }
+button.piece { cursor: pointer; }
+button.piece:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-control); }
+.over { position: absolute; }
+.piece img { display: block; width: 100%; height: 100%; user-select: none; }
+.piece img.photo { box-sizing: border-box; object-fit: cover; border-radius: var(--radius-card); border: 1px solid var(--line); }
+/* The arrows that move a card show when the pointer or the keyboard is on it. */
+.shift { opacity: 0; transition: opacity var(--dur-short); }
+.card:hover .shift, .shift:focus-visible { opacity: 1; }
+@media (hover: none) { .shift { opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .shift { transition: none; } }

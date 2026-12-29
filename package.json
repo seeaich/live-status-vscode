@@ -1,0 +1,128 @@
+{
+  "name": "claude-live-status",
+  "displayName": "Live Status: Claude, Codex and Gemini",
+  "description": "A side panel that shows which AI agents are working, on what, for how long, and how many tokens they use.",
+  "version": "0.4.0",
+  "publisher": "seeaich",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/seeaich/live-status-vscode.git"
+  },
+  "engines": {
+    "vscode": "^1.106.0"
+  },
+  "categories": [
+    "AI",
+    "Other"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "claude-live-status",
+          "title": "Live Status",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "claude-live-status": [
+        {
+          "type": "webview",
+          "id": "claudeLiveStatus.panel",
+          "name": "Live Status",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "claudeLiveStatus.show",
+        "title": "Show Panel",
+        "category": "Live Status"
+      },
+      {
+        "command": "claudeLiveStatus.everywhere",
+        "title": "Show All Projects",
+        "category": "Live Status",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "claudeLiveStatus.here",
+        "title": "Show This Folder Only",
+        "category": "Live Status",
+        "icon": "$(folder)"
+      },
+      {
+        "command": "claudeLiveStatus.reset",
+        "title": "Put the Cards Back in Order",
+        "category": "Live Status"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "claudeLiveStatus.everywhere",
+          "when": "view == claudeLiveStatus.panel && !claudeLiveStatus.isEverywhere",
+          "group": "navigation"
+        },
+        {
+          "command": "claudeLiveStatus.here",
+          "when": "view == claudeLiveStatus.panel && claudeLiveStatus.isEverywhere",
+          "group": "navigation"
+        },
+        {
+          "command": "claudeLiveStatus.reset",
+          "when": "view == claudeLiveStatus.panel"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Live Status",
+      "properties": {
+        "claudeLiveStatus.pictures": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the newest pictures in the project."
+        },
+        "claudeLiveStatus.look": {
+          "type": "string",
+          "enum": [
+            "icons",
+            "characters"
+          ],
+          "default": "icons",
+          "description": "How agents are drawn. The button beside the bell switches it too."
+        },
+        "claudeLiveStatus.statusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show who is working in the status bar."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc --noEmit",
+    "test": "node build.mjs --test && node --test dist/test/*.test.js",
+    "package": "npm run check && npm test && npm run build && vsce package --no-dependencies -o dist/claude-live-status.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/vscode": "1.106",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "json5": "^2.2.3",
+    "typescript": "^7.1.2"
+  }
+}
