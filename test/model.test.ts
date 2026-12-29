@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import type { Session, Snapshot } from '../src/snapshot'
 import { lookIn, settingOf } from '../src/snapshot'
-import { ROLE } from '../src/vendor/agents'
+import { ROLE, restText } from '../src/vendor/agents'
 import { modelName } from '../src/vendor/draw'
 import type { Agent, Role } from '../src/vendor/types'
 import { contrast, groundOf, rgbIn } from '../src/theme'
@@ -184,16 +184,17 @@ test('when to come back is the last of those at work, and silent when one waits 
   const T = Date.parse('2026-12-28T10:00:00Z')
   const at = (ms: number): string => new Date(ms).toISOString().slice(11, 16)
   const with_ = (id: string, min?: number, left = 'tests left'): Session => { const s = session(id, true); if (min) s.status = { ...s.status, eta: { at: T, ms: min * 60_000, left } }; return s }
-  const back = (all: Session[], now = T, asking = 0): string => { const b = backOf(all, asking, now, at); return b ? `${b.text}, ${b.note}` : '' }
-  assert.equal(back([with_('a', 22)]), 'Back around 10:25, tests left')
-  assert.equal(back([with_('a', 22)], T + 15 * 60_000), 'Back around 10:22, tests left')
-  assert.equal(back([with_('a', 22), with_('b', 41, 'the export')]), 'Back around 10:45, the export')
-  assert.equal(back([with_('a', 22), with_('b')]), 'Back around 10:25, 1 of 2 chats gave a time')
-  assert.equal(back([with_('a', 22)], T + 23 * 60_000), 'Running over, was due 10:22')
+  const back = (all: Session[], now = T, asking = 0): string => { const b = backOf(all, asking, now, at); return b ? `${b.text}, ${b.rest}, ${b.note}` : '' }
+  assert.equal(back([with_('a', 22)]), 'Back around 10:25, 22 min left, tests left')
+  assert.equal(back([with_('a', 22)], T + 15 * 60_000), 'Back around 10:22, 7 min left, tests left')
+  assert.equal(back([with_('a', 22), with_('b', 41, 'the export')]), 'Back around 10:45, 41 min left, the export')
+  assert.equal(back([with_('a', 22), with_('b')]), '1 of 2 back 10:25, 22 min left, 1 chat gave no time')
+  assert.equal(back([with_('a', 22)], T + 28 * 60_000), 'Running over, 6 min over, was due 10:22')
+  assert.deepEqual([-20_000, -61_000, -7_200_000, 5000, 50_000].map(ms => restText({ ms })), ['over the estimate', '1 min over', '2 h over', 'almost done', '≈ 50 s left'])
   assert.deepEqual([back([with_('a', 22)], T, 1), back([with_('a')]), back([session('c', false)])], ['', '', ''])
   const [lead] = crewOf(snap([with_('a', 10)]), T + 5 * 60_000).rows
   assert.equal(Math.round(lead!.rest.ms! / 60_000), 5)
-  for (const W of [220, 340]) assert.ok(!/NaN|undefined/.test(backSvg(W, { text: 'Back around 10:25 am', note: 'a <b> & "c"', isLate: false })))
+  for (const W of [220, 340]) assert.ok(!/NaN|undefined/.test(backSvg(W, { text: 'Back around 10:25 am', rest: '22 min left', note: 'a <b> & "c"', isLate: false })))
 })
 
 test('a wait says how long it is', () => {

@@ -73,7 +73,7 @@ It is read as data and never run. Ask Claude to keep it up to date as it works; 
 
 ## When to come back (optional)
 
-So you can walk away: the Agents card says "Back around 9:45 am" and what is left, and the status bar at the bottom says it too. It is your computer's own time. With several chats at work it goes by the last one, and it turns to "Running over" when the time has passed.
+So you can walk away: the Agents card says "Back around 9:45 am", how many minutes that is and what is left, and the status bar at the bottom says it too. It is your computer's own time. With several chats at work it goes by the last one, or says "1 of 2 back 9:45 am" if one gave no time, and it turns to "Running over", with by how much, when the time has passed.
 
 The time comes from Claude, because the panel cannot know it: how long earlier jobs took was off by about three times when tried on past chats. Add this to `CLAUDE.md`; it costs a few tokens each time:
 

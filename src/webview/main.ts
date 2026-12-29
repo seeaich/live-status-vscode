@@ -241,7 +241,7 @@ const draw = (): void => {
       ],
     },
   ]
-  if (back) agentLines.push(one('back', backSvg(W, back), BACK_H, [back.text, back.note].filter(Boolean).join(', ')))
+  if (back) agentLines.push(one('back', backSvg(W, back), BACK_H, [back.text, back.rest, back.note].filter(Boolean).join(', ')))
   const boxW = boxWidth(art)
   groups.forEach(({ brand, own, model, total }, i) => {
     agentLines.push(one(`group-${brand}`, groupSvg(W, brand, own.length, model, i === 0, total), groupHeight(i === 0), `${brand}: ${own.length}${total ? `, ${burnText(total)} tokens together` : ''}`))

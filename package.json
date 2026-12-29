@@ -2,7 +2,7 @@
   "name": "claude-live-status",
   "displayName": "Live Status: Claude, Codex and Gemini",
   "description": "A side panel that shows which AI agents are working, on what, for how long, and how many tokens they use.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "publisher": "seeaich",
   "private": true,
   "license": "MIT",

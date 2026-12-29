@@ -35,9 +35,9 @@ export const BACK_H = 30
 export const backSvg = (W: number, b: Back): string => {
   const cls = b.isLate ? 'wait' : 'ok'
   const from = PAD + 21 + widthOf(b.text, 13) * 1.03 + 9
-  const room = W - PAD - from
+  const room = W - PAD - from - widthOf(b.rest, 12) * 1.03 - 10
   return svg(W, BACK_H, { ok: GREEN, wait: AMBER }, `${slab(W, BACK_H)}<circle class="${cls}-l" cx="${PAD + 7}" cy="11.500" r="6" stroke-width="1.500"/><path class="${cls}-l" d="M${PAD + 7} 8.200v3.500l2.300 1.500" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"/>
-${text(PAD + 21, 16, b.text, { size: 13, weight: 600 })}${b.note && room > 40 ? text(from, 16, fit(b.note, 12, room), { size: 12, cls: 's' }) : ''}`)
+${text(PAD + 21, 16, b.text, { size: 13, weight: 600 })}${b.note && room > 60 ? text(from, 16, fit(b.note, 12, room), { size: 12, cls: 'm' }) : ''}${text(W - PAD, 16, b.rest, { size: 12, cls: b.isLate ? 'wait' : 's', end: true })}`)
 }
 
 /** The first group stands right under the card's name, the others under a line. */

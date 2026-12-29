@@ -1,7 +1,7 @@
 // From a snapshot to what the panel lists: who is at work, what is done, what is to come. Pure, so that it can be tested.
 import { isAtWork } from '../snapshot'
 import type { Session, Snapshot } from '../snapshot'
-import { isBusy, isLingering, rowsOf, suggestionsIn, workOf } from '../vendor/agents'
+import { isBusy, isLingering, restText, rowsOf, suggestionsIn, workOf } from '../vendor/agents'
 import type { Work } from '../vendor/agents'
 import { modelName } from '../vendor/draw'
 import type { Agent, Brand, Row, Status, Tokens } from '../vendor/types'
@@ -55,7 +55,7 @@ const added = (all: (Tokens | undefined)[]): Tokens =>
   all.reduce<Tokens>((n, t) => (t ? { read: n.read + t.read, written: n.written + t.written, cached: n.cached + t.cached, ...((n.isPartial || t.isPartial) && { isPartial: true as const }) } : n), { read: 0, written: 0, cached: 0 })
 
 /** When to come back: once every conversation at work here has said when it will be done, the last of them. */
-export type Back = { text: string; note: string; isLate: boolean }
+export type Back = { text: string; rest: string; note: string; isLate: boolean }
 /** On this computer's own clock and time zone, with the day once it is another one. */
 export const clockOf = (at: number, now: number): string => {
   const days = Math.round((new Date(at).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000)
@@ -69,10 +69,13 @@ export const backOf = (shown: Session[], asking: number, now: number, clock = cl
   // What waits for the person is said elsewhere, and louder.
   if (asking || !last) return null
   const end = last.at + last.ms
-  if (end <= now) return { text: 'Running over', note: `was due ${clock(end, now)}`, isLate: true }
+  const rest = restText({ ms: end - now }).replace('≈ ', '')
+  if (end <= now) return { text: 'Running over', rest, note: `was due ${clock(end, now)}`, isLate: true }
   // Far off, a time to the minute would promise too much.
   const step = end - now > 600_000 ? 300_000 : 60_000
-  return { text: `Back around ${clock(Math.ceil(end / step) * step, now)}`, note: said.length < busy.length ? `${said.length} of ${busy.length} chats gave a time` : last.left, isLate: false }
+  // With a chat that gave none the words themselves say so: the note is the first to go where it is narrow.
+  const silent = busy.length - said.length
+  return { text: `${silent ? `${said.length} of ${busy.length} back` : 'Back around'} ${clock(Math.ceil(end / step) * step, now)}`, rest, note: silent ? `${silent} ${silent === 1 ? 'chat' : 'chats'} gave no time` : last.left, isLate: false }
 }
 
 export const since = (ms: number): string => {

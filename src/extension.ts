@@ -129,8 +129,8 @@ class Panel implements vscode.WebviewViewProvider, vscode.Disposable {
     const who = (['claude', 'codex', 'gemini'] as const).filter(b => tiles[b].here).map(b => `${BRAND[b].name} ${tiles[b].here}`).join(' · ')
     if (this.view) this.view.badge = asking ? { value: asking, tooltip: `${asking} ${asking === 1 ? 'needs' : 'need'} your OK` } : undefined
     if (!vscode.workspace.getConfiguration('claudeLiveStatus').get('statusBar', true)) return this.bar.hide()
-    this.bar.text = `${isAsking ? '$(bell-dot)' : using.size ? '$(sync~spin)' : '$(check)'} ${isAsking ? 'Approval needed' : using.size ? [who, back?.text.replace('Back around', 'back')].filter(Boolean).join(', ') : 'LLMs idle'}`
-    this.bar.tooltip = (back ? `${back.text}${back.note && `: ${back.note}`}\n` : '') + rows.map(r => `${BRAND[r.brand ?? 'claude'].name}${r.name && ` · ${r.name}`}: ${r.doing}`).join('\n')
+    this.bar.text = `${isAsking ? '$(bell-dot)' : using.size ? '$(sync~spin)' : '$(check)'} ${isAsking ? 'Approval needed' : using.size ? [who, back && (back.isLate ? back.rest : `${back.rest}, ${back.text.replace('Back around', 'back')}`)].filter(Boolean).join(', ') : 'LLMs idle'}`
+    this.bar.tooltip = (back ? `${back.text}, ${back.rest}${back.note && `: ${back.note}`}\n` : '') + rows.map(r => `${BRAND[r.brand ?? 'claude'].name}${r.name && ` · ${r.name}`}: ${r.doing}`).join('\n')
     this.bar.backgroundColor = isAsking ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined
     this.bar.show()
   }

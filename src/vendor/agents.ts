@@ -153,10 +153,12 @@ export const restOfPlan = (s: Status, steps: Step[], now: number): Rest => {
 
 export const restText = ({ ms }: Rest): string => {
   if (ms === undefined) return tr('time left unknown', 'Restzeit noch offen')
-  if (ms <= 0) return tr('over the estimate', 'länger als geschätzt')
-  if (ms < 10_000) return tr('almost done', 'gleich fertig')
+  if (ms <= 0 && ms > -60_000) return tr('over the estimate', 'länger als geschätzt')
+  if (ms > 0 && ms < 10_000) return tr('almost done', 'gleich fertig')
+  const far = Math.abs(ms)
   const about =
-    ms < 90_000 ? `${Math.round(ms / 10_000) * 10} s` : ms < 5_400_000 ? `${Math.round(ms / 60_000)} ${tr('min', 'Min.')}` : `${Math.round(ms / 3_600_000)} ${tr('h', 'Std.')}`
+    far < 90_000 && ms > 0 ? `${Math.round(ms / 10_000) * 10} s` : far < 5_400_000 ? `${Math.round(far / 60_000)} ${tr('min', 'Min.')}` : `${Math.round(far / 3_600_000)} ${tr('h', 'Std.')}`
+  if (ms <= 0) return tr(`${about} over`, `${about} länger`)
   return tr(`≈ ${about} left`, `noch ≈ ${about}`)
 }
 
