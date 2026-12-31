@@ -10,6 +10,7 @@ import { wayAlt, wayCard } from '../vendor/roadmap'
 import type { Call, CardId } from '../vendor/types'
 import { BELL_W, FOLD_W, LOOK_W, SIZES, SWITCH_H, SWITCH_W, SWITCH_X, askCard, bellSvg, firstFit, llmCard, lookSvg, projectCard, switchSvg, unfoldSvg } from './cards'
 import type { UsageSize } from './cards'
+import { WINDOW_H, sortedWindows, todayCard, windowSvg, windowTime, windowsTold } from './more'
 import { AGENT_H, BACK_H, backSvg, agentBox, agentWords, boxWidth, groupHeight, groupSvg } from './crew'
 import { agentsOf, backOf, burnText, burnTold, crewOf, freshIn, ideasOf } from './model'
 
@@ -222,7 +223,10 @@ const draw = (): void => {
   const whole = s.roadmap && isWayWide ? wayCard(W, s.roadmap, 'all', true) : null
   const ways = s.roadmap ? (isWayWide ? [true] : [true, false]).map(isRoomy => projectCard(W, s.roadmap!, s.project, at, isWayWide, isRoomy)) : []
   const wholeHeight = whole?.height ?? 0
-  const heights = [limits.height, ask?.height ?? 0, fixed, ideasHeight].filter(h => h > 0)
+  const windows = s.windows.length > 1 ? sortedWindows(s.windows) : []
+  const windowsHeight = windows.length ? HEAD_H + windows.length * WINDOW_H + FOOT_H : 0
+  const today = s.today && todayCard(W, s.today, at)
+  const heights = [windowsHeight, today?.height ?? 0, limits.height, ask?.height ?? 0, fixed, ideasHeight].filter(h => h > 0)
   const others = heights.reduce((n, h) => n + h, 0) + GAP * (heights.length + (picture ? 1 : 0) + (ways.length ? 1 : 0) + 1)
   const room = window.innerHeight
   const share = isWayWide ? { picture: full, way: 0 } : shareOut(room - others, full, ways.map(c => c.height))
@@ -286,6 +290,21 @@ const draw = (): void => {
 
   const TAKE_W = 160
   const cards: Record<CardId, Card | null> = {
+    windows: windows.length
+      ? {
+          id: 'windows',
+          height: windowsHeight,
+          lines: [
+            one('windows-head', headSvg(W, 'Windows', '', { note: firstFit([windowsTold(windows), windowsTold(windows).split(',')[0]!], 12, W - 2 * PAD - 10 - widthOf('Windows', HEAD) * 1.02 - 9) }), HEAD_H, `Windows: ${windowsTold(windows)}`),
+            ...windows.map(r => {
+              const told = [r.name, { ask: '', done: r.end?.isFailed ? 'stopped with an error' : 'finished', work: 'working', idle: 'idle' }[r.state], r.text, windowTime(r, at)].filter(Boolean).join(', ')
+              return one(`window-${r.id}`, windowSvg(W, r, at), WINDOW_H, told, r.isHere || !r.canOpen ? undefined : () => vscode.postMessage({ type: 'open-window', id: r.id }), `${told}. Go to this window`)
+            }),
+            one('windows-foot', footSvg(W), FOOT_H, ''),
+          ],
+        }
+      : null,
+    today: today && { id: 'today', height: today.height, lines: [one('today', today.source, today.height, today.alt)] },
     limits: { id: 'limits', height: limits.height, lines: [one('limits', limits.source, limits.height, limits.alt, () => {
       show(usage === 'line' ? opened : usage === 'tiles' ? 'full' : 'tiles')
     }, `${limits.alt}. ${usage === 'full' ? 'Show less' : usage === 'line' ? 'Show more' : 'Show every limit and its reset'}`)],
@@ -370,7 +389,7 @@ const draw = (): void => {
   }
   const order = orderIn(prefs.order)
   const ids = order.filter(id => cards[id])
-  const NAMES: Record<CardId, string> = { limits: 'LLMs and usage', ask: 'Waiting for you', agents: 'Agents', ideas: 'Suggestions', photo: 'Project picture', way: 'Project' }
+  const NAMES: Record<CardId, string> = { limits: 'LLMs and usage', ask: 'Waiting for you', agents: 'Agents', ideas: 'Suggestions', photo: 'Project picture', way: 'Project', windows: 'Windows', today: 'Today' }
   drawCards(
     ids.map((id, i) => {
       const card = cards[id]!

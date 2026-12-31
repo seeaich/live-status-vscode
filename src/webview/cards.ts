@@ -30,7 +30,13 @@ const TILE_H = 107
 /** The room above the boxes, for the title and the switch. */
 const TOP = 34
 const SHORT: Record<string, string> = { five_hour: '5 h', seven_day: 'Week' }
-const isOld = (p: ProviderLimits, at: number): boolean => p.at !== undefined && at - p.at > 1_800_000
+/** From here on the age of the numbers is told, and from there on that they no longer hold. */
+const AGED = 600_000
+const OLD = 1_800_000
+const ageOf = (p: ProviderLimits, at: number): string => (p.at !== undefined && at - p.at > AGED ? since(at - p.at) : '')
+/** Gemini's numbers come from the Usage Monitor alone: without it running they stay as they are. */
+export const needsMonitor = (p: ProviderLimits, at: number): boolean => Boolean(p.isMonitors) && (!p.limits.length || (p.at !== undefined && at - p.at > OLD))
+const OPEN_IT = ['open Usage Monitor', 'open the monitor', 'open monitor']
 
 /** What a tile says of its tool: at work here, at work in another project, or at rest and since when. */
 export const stateOf = (t: Tile, at: number): string =>
@@ -56,14 +62,16 @@ const tileSvg = (x: number, w: number, brand: Brand, t: Tile, p: ProviderLimits 
   const kinds = (p?.limits ?? []).filter(l => l.kind in SHORT)
   const first = kinds.find(l => l.kind === 'five_hour' && l.resetsAt && Date.parse(l.resetsAt) > at)
   const left = first ? until(Date.parse(first.resetsAt!) - at) : ''
-  const foot = p && isOld(p, at) ? [`as of ${since(at - p.at!)}`, since(at - p.at!)] : left ? [`resets ${left}`, `↻ ${left}`, `↻ ${left.replace(' min', 'm')}`] : ['']
+  const age = p ? ageOf(p, at) : ''
+  const isStale = Boolean(p && needsMonitor(p, at))
+  const foot = isStale ? OPEN_IT : age ? [`updated ${age}`, age, age.replace(' ago', '')] : left ? [`resets ${left}`, `↻ ${left}`, `↻ ${left.replace(' min', 'm')}`] : ['']
   const bars = rows
     .map((r, i) => {
       const y = 57 + i * 20
       return `${text(0, y, SHORT[kinds[i]!.kind]!, { size: 11, cls: 's' })}${text(inner, y, percentText(r.percent), { size: 11, weight: 600, cls: toneOf(r.level, 't'), end: true })}${barSvg(0, y + 4, inner, 3, r.percent, toneOf(r.level, 's'))}`
     })
     .join('')
-  const told = rows.length ? `${bars}${text(0, 98, firstFit(foot, 11, inner), { size: 11, cls: 'm' })}` : p?.runs ? `${text(0, 68, String(p.runs), { size: 20, weight: 600 })}${text(0, 84, firstFit([`${p.runs === 1 ? 'run' : 'runs'} this week`, 'this week'], 11, inner), { size: 11, cls: 's' })}` : text(0, 60, fit('no usage yet', 11, inner), { size: 11, cls: 'm' })
+  const told = rows.length ? `${bars}${text(0, 98, firstFit(foot, 11, inner), { size: 11, cls: isStale ? 'wait' : 'm' })}` : p?.runs ? `${text(0, 68, String(p.runs), { size: 20, weight: 600 })}${text(0, 84, firstFit([`${p.runs === 1 ? 'run' : 'runs'} this week`, 'this week'], 11, inner), { size: 11, cls: 's' })}${isStale ? text(0, 98, firstFit(OPEN_IT, 11, inner), { size: 11, cls: 'wait' }) : ''}` : text(0, 60, fit('no usage yet', 11, inner), { size: 11, cls: 'm' })
   // The boxes stay grey: the mark tells whose it is, and only what waits for the person has an edge.
   return `<g transform="translate(${x.toFixed(1)} ${TOP})"><rect class="card" width="${w.toFixed(1)}" height="${TILE_H}" rx="10"/>${t.isAsking ? `<rect class="wait-l" x=".75" y=".75" width="${(w - 1.5).toFixed(1)}" height="${TILE_H - 1.5}" rx="9.250" stroke-width="1.500"/>` : ''}
 ${!hasHead ? '' : look === 'icons' ? markOf(w - 10 - 16, 8, 1, brand, isOn) : headOf(w - 8 - 26 * k, 5, k, brand, isOn)}<g transform="translate(${EDGE} 0)">${text(0, 20, BRAND[brand].name, { size: 13, weight: 600 })}
@@ -111,7 +119,7 @@ export const llmCard = (W: number, all: ProviderLimits[], tiles: Record<Brand, T
   const tileW = (W - TILE_GAP * (brands.length - 1)) / brands.length
   const isWide = look === 'full'
   const body = brands.map((b, i) => tileSvg(i * (tileW + TILE_GAP), tileW, b, tiles[b], all.find(p => p.brand === b), at, art))
-  const alt = brands.map(b => `${BRAND[b].name}: ${stateOf(tiles[b], at)}${limitRows(all.find(p => p.brand === b)?.limits ?? [], at).map(r => `, ${r.name} ${percentText(r.percent)}`).join('')}`)
+  const alt = brands.map(b => `${BRAND[b].name}: ${stateOf(tiles[b], at)}${limitRows(all.find(p => p.brand === b)?.limits ?? [], at).map(r => `, ${r.name} ${percentText(r.percent)}`).join('')}${all.some(p => p.brand === b && needsMonitor(p, at)) ? ', open the Usage Monitor for fresh numbers' : ''}`)
   const colors = { ...LIMIT_COLOR, ok: GREEN, wait: AMBER, claude: BRAND.claude.color, codex: BRAND.codex.color, gemini: BRAND.gemini.color }
   const said = `LLMs. ${alt.join('. ')}${forecast ? `. ${forecast.text}` : ''}`
   if (look === 'line') {
@@ -128,8 +136,11 @@ export const llmCard = (W: number, all: ProviderLimits[], tiles: Record<Brand, T
     y += 7
     for (const p of all) {
       const { name } = BRAND[p.brand]
-      const note = p.note ?? (isOld(p, at) ? `as of ${since(at - p.at!)}` : '')
-      body.push(`${text(PAD, y + 15, name, { size: 13, weight: 600 })}${note ? text(W - PAD, y + 15, fit(note, 11, bar - widthOf(name, 13) - 14), { size: 11, cls: 'm', end: true }) : ''}`)
+      const isStale = needsMonitor(p, at)
+      const age = p.note ?? (ageOf(p, at) && `updated ${ageOf(p, at)}`)
+      const room = bar - widthOf(name, 13) - 14
+      const note = isStale ? firstFit([`${age}, open the Usage Monitor`, 'open the Usage Monitor'], 11, room) : age
+      body.push(`${text(PAD, y + 15, name, { size: 13, weight: 600 })}${note ? text(W - PAD, y + 15, fit(note, 11, room), { size: 11, cls: isStale ? 'wait' : 'm', end: true }) : ''}`)
       y += LABEL_H
       for (const r of limitRows(p.limits, at)) {
         const value = percentText(r.percent)

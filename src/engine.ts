@@ -2,17 +2,21 @@
 import * as os from 'node:os'
 import * as path from 'node:path'
 
-import type { Picture, ProviderLimits, Snapshot } from './snapshot'
+import type { Picture, ProviderLimits, Session, Snapshot } from './snapshot'
 import { Claude } from './sources/claude'
 import { Codex } from './sources/codex'
 import { Gemini } from './sources/gemini'
 import { mergeGuests, numbered } from './sources/guests'
 import { Plans } from './sources/plan'
 import type { Plan } from './sources/plan'
+import type { Guest } from './sources/guests'
+import type { Today } from './sources/day'
 import { Usage, newer } from './sources/usage'
 import { isInside } from './sources/util'
 import { isAtWork } from './snapshot'
 import type { Brand } from './vendor/types'
+import { windowRows } from './windows'
+import type { Open } from './windows'
 
 export type Homes = { claude: string; claudeConfig: string; codex: string; gemini: string; appData?: string }
 export const usualHomes = (): Homes => {
@@ -39,6 +43,9 @@ export class Engine {
   private readonly usage: Usage
   private readonly plans = new Plans()
   plan: Plan | null = null
+  /** What was read last, of every project. */
+  sessions: Session[] = []
+  runs: Guest[] = []
   private readonly last = new Map<string, unknown>()
   private readonly failed = new Set<string>()
   constructor(homes: Homes = usualHomes(), private readonly warn: (what: string) => void = () => undefined) {
@@ -63,7 +70,7 @@ export class Engine {
   }
 
   /** `folders` are this window's; with none open, or on request, every project is shown. */
-  async read(folders: string[], everywhere: boolean, pictures: Picture[]): Promise<Snapshot> {
+  async read(folders: string[], everywhere: boolean, pictures: Picture[], open: Open[] = [], here = '', today: Today | null = null): Promise<Snapshot> {
     const isEverywhere = everywhere || folders.length === 0
     const isHere = (folder: string): boolean => isEverywhere || folders.some(f => isInside(folder, f))
     // Everything is read, since the tiles tell of work in other projects too.
@@ -77,6 +84,8 @@ export class Engine {
     this.plan = plan
     const sessions = isEverywhere ? all : all.filter(s => this.claude.isIn(s, folders))
     const runs = mergeGuests(this.claude.helpers, [...codex, ...gemini], id => all.find(s => s.id === id)?.cwd)
+    this.sessions = all
+    this.runs = runs
     const busy = sessions.filter(s => s.status.phase !== 'bereit')
     const focus = busy.length ? busy : sessions.slice(0, 1)
     // With no conversation to go by, the last hour is what is current.
@@ -100,7 +109,7 @@ export class Engine {
       kept.claude ?? { brand: 'claude', limits: [], note: 'comes with the next session' },
       ...(codexLimits ? [codexLimits] : []),
       // Gemini itself keeps no limits here; without the monitor there are only its runs to tell of.
-      ...(kept.gemini ? [kept.gemini] : week > 0 ? [{ brand: 'gemini' as const, limits: [], runs: week, note: `${week} ${week === 1 ? 'run' : 'runs'} this week, limits need the Usage Monitor` }] : []),
+      ...(kept.gemini ? [{ ...kept.gemini, isMonitors: true as const }] : week > 0 ? [{ brand: 'gemini' as const, limits: [], isMonitors: true as const, runs: week, note: `${week} ${week === 1 ? 'run' : 'runs'} this week` }] : []),
     ]
     return {
       // What belongs to an earlier task is not shown, and its reports are long.
@@ -114,6 +123,8 @@ export class Engine {
       lastAt,
       typical: { ...this.claude.typical, codex: this.codex.took, gemini: this.gemini.took },
       pictures: pictures.filter(p => isEverywhere || folders.some(f => isInside(p.path, f))),
+      windows: windowRows(open, here, all, runs, (s, f) => this.claude.isIn(s, f), Date.now()),
+      today,
       isEverywhere,
     }
   }

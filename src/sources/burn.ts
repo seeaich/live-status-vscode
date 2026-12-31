@@ -3,6 +3,8 @@ import type { Tokens } from '../vendor/types'
 
 const num = (x: unknown): number => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0)
 export const tokensIn = (read: unknown, written: unknown, cached: unknown): Tokens => ({ read: num(read), written: num(written), cached: num(cached) })
+/** Without what it only went over again, which counts for far less. */
+export const freshOf = (t: Tokens | undefined): number => (t ? t.read + t.written : 0)
 
 export class Burn {
   /** By answer: a tool can write the same answer's numbers on several lines, and they count once. */

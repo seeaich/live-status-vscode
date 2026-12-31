@@ -14,7 +14,7 @@ export type Stretch = {
 export type Roadmap = { goal: string; stretches: Stretch[] }
 
 /** The cards of the panel, by what they show. */
-export type CardId = 'limits' | 'ask' | 'agents' | 'ideas' | 'photo' | 'way'
+export type CardId = 'limits' | 'ask' | 'agents' | 'ideas' | 'photo' | 'way' | 'windows' | 'today'
 
 /** Which tool somebody at work belongs to. */
 export type Brand = 'claude' | 'codex' | 'gemini'

@@ -4,7 +4,7 @@
 import type { CardId } from './types'
 import { svg } from './draw'
 
-export const CARDS: CardId[] = ['ask', 'limits', 'way', 'agents', 'ideas', 'photo']
+export const CARDS: CardId[] = ['ask', 'windows', 'limits', 'way', 'agents', 'ideas', 'today', 'photo']
 
 const isCard = (x: unknown): x is CardId => CARDS.includes(x as CardId)
 

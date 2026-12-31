@@ -1,5 +1,6 @@
 // What the extension tells the panel: plain data, so that it can be sent as a message and compared as text.
-import type { Agent, Brand, CardId, Call, Limit, Roadmap, Status, Step, Tokens } from './vendor/types'
+import type { Today } from './sources/day'
+import type { Agent, Brand, CardId, Call, Eta, Limit, Roadmap, Status, Step, Tokens } from './vendor/types'
 
 export type Session = {
   id: string
@@ -17,6 +18,27 @@ export type Session = {
   /** When the person last sent something: what ended before belongs to an earlier task. */
   taskAt: number
   updatedAt: number
+  /** When anything was last written in it. */
+  lastAt?: number
+  /** When its job was over, what it left in the background included, and the gist of its last answer. */
+  doneAt?: number
+  said?: string
+  guess?: { first: Eta; last: Eta; count: number; isAsked?: true }
+}
+
+/** One open VS Code window: `done` until the person has been in it, `end` for as long as nothing new was begun. */
+export type WindowRow = {
+  id: string
+  name: string
+  state: 'ask' | 'done' | 'work' | 'idle'
+  text: string
+  at?: number
+  eta?: number
+  isHere: boolean
+  canOpen: boolean
+  /** The conversation that waits for the person, and what it is about. */
+  asks?: { lead: string; about: string }
+  end?: { at: number; ms: number; text: string; lead: string; isFailed?: true; isStopped?: true }
 }
 
 /** Whether a conversation or one of its agents is at work. */
@@ -29,6 +51,8 @@ export type ProviderLimits = {
   at?: number
   /** Said in place of bars where the tool keeps no numbers on this computer. */
   note?: string
+  /** Only the Usage Monitor keeps these numbers, and it has to run for fresh ones. */
+  isMonitors?: true
   /** How many runs it had this week, where that is all there is to tell. */
   runs?: number
 }
@@ -55,6 +79,9 @@ export type Snapshot = {
   lastAt: Partial<Record<Brand, number>>
   typical: Record<string, number[]>
   pictures: Picture[]
+  windows: WindowRow[]
+  /** The day so far, where that card is on. */
+  today: Today | null
   /** Whether it shows every project rather than this window's. */
   isEverywhere: boolean
 }
@@ -75,6 +102,7 @@ export type FromPanel =
   | { type: 'look'; look: Look }
   | { type: 'open-session'; id: string }
   | { type: 'open-report'; id: string }
+  | { type: 'open-window'; id: string }
   | { type: 'open-picture'; path: string }
   | { type: 'waiting'; title: string; text: string }
   | { type: 'suggestions'; texts: string[] }

@@ -14,7 +14,7 @@ import { backOf, burnText, burnTold, clockOf, countText, crewOf, ideasOf, plainl
 const now = Date.now()
 const session = (id: string, isBusy: boolean): Session => ({ id, title: `Chat ${id}`, folder: 'F', cwd: 'C:\\F', model: '', status: { phase: isBusy ? 'denkt' : 'bereit', prompt: 'p', turnStartedAt: now - 9000, ...(!isBusy && { turnEndedAt: now - 5000 }), calls: 1, outcome: '' }, steps: [], running: [], recent: [], agents: [], taskAt: now - 9000, updatedAt: now })
 const guest = (brand: 'codex' | 'gemini', state: Agent['state'], more: Partial<Agent> = {}): Agent => ({ id: `${brand}:1`, brand, description: 'd', model: '', startedAt: now - 5000, state, last: '', ...more })
-const snap = (sessions: Session[], guests: Agent[] = []): Snapshot => ({ sessions, guests, limits: [], roadmap: null, waiting: null, project: null, elsewhere: [], lastAt: {}, typical: {}, pictures: [], isEverywhere: false })
+const snap = (sessions: Session[], guests: Agent[] = []): Snapshot => ({ sessions, guests, limits: [], roadmap: null, waiting: null, project: null, elsewhere: [], lastAt: {}, typical: {}, pictures: [], windows: [], today: null, isEverywhere: false })
 
 test('those at work are listed, the rest counted', () => {
   const c = crewOf(snap([session('a', true), session('b', true), session('c', false)], [guest('codex', 'läuft'), guest('gemini', 'läuft')]), now)

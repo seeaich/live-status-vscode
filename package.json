@@ -2,7 +2,7 @@
   "name": "claude-live-status",
   "displayName": "Live Status: Claude, Codex and Gemini",
   "description": "A side panel that shows which AI agents are working, on what, for how long, and how many tokens they use.",
-  "version": "0.5.1",
+  "version": "0.6.3",
   "publisher": "seeaich",
   "private": true,
   "license": "MIT",
@@ -66,6 +66,26 @@
         "command": "claudeLiveStatus.reset",
         "title": "Put the Cards Back in Order",
         "category": "Live Status"
+      },
+      {
+        "command": "claudeLiveStatus.show-today",
+        "title": "Show the Today Card",
+        "category": "Live Status"
+      },
+      {
+        "command": "claudeLiveStatus.hide-today",
+        "title": "Hide the Today Card",
+        "category": "Live Status"
+      },
+      {
+        "command": "claudeLiveStatus.show-windows",
+        "title": "Show the Windows Card",
+        "category": "Live Status"
+      },
+      {
+        "command": "claudeLiveStatus.hide-windows",
+        "title": "Hide the Windows Card",
+        "category": "Live Status"
       }
     ],
     "menus": {
@@ -83,6 +103,22 @@
         {
           "command": "claudeLiveStatus.reset",
           "when": "view == claudeLiveStatus.panel"
+        },
+        {
+          "command": "claudeLiveStatus.show-today",
+          "when": "view == claudeLiveStatus.panel && !config.claudeLiveStatus.today"
+        },
+        {
+          "command": "claudeLiveStatus.hide-today",
+          "when": "view == claudeLiveStatus.panel && config.claudeLiveStatus.today"
+        },
+        {
+          "command": "claudeLiveStatus.show-windows",
+          "when": "view == claudeLiveStatus.panel && !config.claudeLiveStatus.windows"
+        },
+        {
+          "command": "claudeLiveStatus.hide-windows",
+          "when": "view == claudeLiveStatus.panel && config.claudeLiveStatus.windows"
         }
       ]
     },
@@ -107,6 +143,41 @@
           "type": "boolean",
           "default": true,
           "description": "Show who is working in the status bar."
+        },
+        "claudeLiveStatus.windows": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show every open VS Code window and how its job stands, once two are open."
+        },
+        "claudeLiveStatus.today": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show the day so far: when Claude, Codex and Gemini worked on what, and with how many tokens."
+        },
+        "claudeLiveStatus.whenFinished": {
+          "type": "string",
+          "enum": [
+            "off",
+            "popup",
+            "popup and sound"
+          ],
+          "default": "off",
+          "description": "What happens when everything a window was working on is finished, its subagents and Codex and Gemini runs included. The bell in the panel plays tones either way."
+        },
+        "claudeLiveStatus.whenAsked": {
+          "type": "string",
+          "enum": [
+            "off",
+            "popup",
+            "popup and sound"
+          ],
+          "default": "off",
+          "description": "What happens when a Claude chat in a window stops to wait for you. The bell in the panel plays tones either way."
+        },
+        "claudeLiveStatus.taskbarNumber": {
+          "type": "boolean",
+          "default": false,
+          "description": "On Windows: show on the VS Code taskbar icon how many windows are finished or need you."
         }
       }
     }

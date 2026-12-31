@@ -5,7 +5,7 @@ import type { ProviderLimits } from '../snapshot'
 import { reportIn, roleOf } from '../vendor/agents'
 import type { Agent, Call, Tokens } from '../vendor/types'
 import { tokensIn } from './burn'
-import type { Guest } from './guests'
+import type { Guest, Stretch } from './guests'
 import { Tail, describe, list, parse, short, spoken, stat } from './util'
 
 const DAY = 86_400_000
@@ -29,6 +29,8 @@ export class Run {
   isHelper: boolean | undefined
   calls: Call[] = []
   limits: ProviderLimits | undefined
+  /** The tasks before the present one. */
+  readonly past: Stretch[] = []
   /** Codex counts for the whole conversation: where it stood as this task began, and where it stands now. */
   private before: Tokens | undefined
   private total: Tokens | undefined
@@ -50,6 +52,7 @@ export class Run {
     if (j?.type === 'response_item' && p.type === 'function_call' && p.name !== 'exec') this.did(String(p.name), describe(parse(p.arguments) ?? {}), at)
     if (j?.type !== 'event_msg') return
     if (p.type === 'task_started') {
+      if (this.startedAt) this.past.push({ from: this.startedAt, to: this.endedAt ?? this.lastAt, ...(this.tokens && { tokens: this.tokens }) })
       this.startedAt = p.started_at ? p.started_at * 1000 : at
       this.endedAt = undefined
       this.isFailed = false
@@ -163,7 +166,7 @@ export class Codex {
         this.took.push(run.endedAt - run.startedAt)
         if (this.took.length > 15) this.took.shift()
       }
-      found.push({ agent: agentOf(run, file, Math.max(mtime, run.lastAt)), folders: run.cwd ? [run.cwd] : [], ...(run.isHelper !== undefined && { isHelper: run.isHelper }) })
+      found.push({ agent: agentOf(run, file, Math.max(mtime, run.lastAt)), folders: run.cwd ? [run.cwd] : [], ...(run.past.length && { past: run.past }), ...(run.isHelper !== undefined && { isHelper: run.isHelper }) })
     }
     // What is a day old is forgotten.
     for (const [file, { run, mtime }] of this.runs) if (Date.now() - Math.max(run.lastAt, mtime) > DAY && file !== files[0]?.file) this.runs.delete(file)

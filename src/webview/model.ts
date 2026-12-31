@@ -1,5 +1,6 @@
 // From a snapshot to what the panel lists: who is at work, what is done, what is to come. Pure, so that it can be tested.
 import { isAtWork } from '../snapshot'
+import { freshOf as freshIn } from '../sources/burn'
 import type { Session, Snapshot } from '../snapshot'
 import { isBusy, isLingering, restText, rowsOf, suggestionsIn, workOf } from '../vendor/agents'
 import type { Work } from '../vendor/agents'
@@ -39,8 +40,7 @@ export const plainly = (doing: string): string => {
   return what ? `${act}${act.includes(' ') ? ': ' : ' '}${what}` : act
 }
 
-/** Tokens new to the model and those it wrote; what it only goes over again counts for far less, and stands apart. */
-export const freshIn = (t: Tokens | undefined): number => (t ? t.read + t.written : 0)
+export { freshIn }
 /** 940, 1.2k, 412k, 1.2M. */
 export const countText = (n: number): string => {
   if (n < 1000) return String(Math.round(n))

@@ -5,7 +5,7 @@ import * as path from 'node:path'
 import { reportIn, roleOf } from '../vendor/agents'
 import type { Agent, Call } from '../vendor/types'
 import { Burn, tokensIn } from './burn'
-import type { Guest } from './guests'
+import type { Guest, Stretch } from './guests'
 import { GAP, Tail, describe, list, parse, short, spoken, stat } from './util'
 
 const DAY = 86_400_000
@@ -22,6 +22,8 @@ export class Conversation {
   count = 0
   calls: Call[] = []
   readonly burn = new Burn()
+  /** The tasks before the present one. */
+  readonly past: Stretch[] = []
 
   add(j: any): void {
     if (j === GAP) {
@@ -29,6 +31,7 @@ export class Conversation {
       return
     }
     const at = Date.parse(j?.created_at ?? '') || this.lastAt
+    if (j?.type === 'USER_INPUT' && this.startedAt) this.past.push({ from: this.startedAt, to: this.lastAt, ...(this.burn.tokens && { tokens: this.burn.tokens }) })
     this.lastAt = Math.max(this.lastAt, at)
     if (j?.type === 'USER_INPUT') {
       this.startedAt = at
@@ -124,7 +127,7 @@ export class Gemini {
           this.took.push(agent.endedAt - agent.startedAt)
           if (this.took.length > 15) this.took.shift()
         }
-        found.push({ agent, folders: this.folders.get(id) ?? [] })
+        found.push({ agent, folders: this.folders.get(id) ?? [], ...(k.talk.past.length && { past: k.talk.past }) })
       }
     }
     this.week = week

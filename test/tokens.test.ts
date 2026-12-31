@@ -13,7 +13,7 @@ test('it loads nothing that can reach the network', () => {
       assert.ok(what!.startsWith('.') || LOCAL.includes(what!) || what === 'json5', `${name} loads ${what}`)
 })
 
-test('it asks no LLM and starts no program but the one that plays a tone', () => {
+test('it asks no LLM and starts no program but the one that plays a tone, shows a popup and sets the number', () => {
   for (const { name, text } of files) {
     assert.doesNotMatch(text, /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)\s*\(|\bvscode\.(?:lm|chat)\b|\bsendRequest\b|\bcreateTerminal\b/, name)
     if (!text.includes('node:child_process')) continue

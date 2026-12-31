@@ -33,14 +33,40 @@ It needs VS Code 1.106 or newer. It is built and used on Windows; macOS and Linu
 | **Waiting for you** | Only there when your plan says something waits for you. |
 | **Suggestions** | `SUGGESTION:` lines in agents' reports. Click to review them. |
 | **Project picture** | The 12 newest pictures in the folder. |
+| **Windows** | Every open VS Code window, once you have two: finished, needs you, working or idle. Click one to go to it. |
+| **Today** | Off at first. When Claude, Codex and Gemini worked on which project today, and with how many tokens. |
 
 - The button beside the bell switches between icons and characters.
 - The bell turns the tones on; they are off at first.
 - Point at a card for the arrows that move it up or down.
 - The globe in the panel's title bar switches between this folder and all projects.
+- The `...` menu in the panel's title bar shows or hides the Windows and Today cards.
 - The greys come from your VS Code theme. Amber always means something needs you or a limit is getting close.
 
 ![In a light theme, and as narrow as it gets](images/light-and-narrow.png)
+
+## Which window is done
+
+<img src="images/windows.png" width="360" alt="The Windows card: one window needs you, one is finished, one is working and one is idle">
+
+The Windows card lists them as soon as two are open, and a click takes you there. The taskbar cannot tell you by itself which one has finished. Put this in your VS Code `settings.json` and it can:
+
+```json
+"window.title": "${liveStatus}${rootName}",
+"claudeLiveStatus.taskbarNumber": true,
+"claudeLiveStatus.whenFinished": "popup and sound",
+"claudeLiveStatus.whenAsked": "popup and sound"
+```
+
+- **The name.** A finished window is called "✅ Recipe app" in the taskbar until you have been in it for a few seconds. One that needs you, or stopped with an error, gets ❗. Keep the rest of your own `window.title` if you have one and just put `${liveStatus}` in front.
+- **The number** on the VS Code taskbar icon (Windows only) counts the windows that are finished or need you. Hover over the icon to see which: Windows tints their previews until you open them. It is green, or amber when at least one needs you.
+- **The popup** comes once, when everything in that window is over: the chat, its subagents, its background work, and Codex and Gemini runs. On Windows it is a normal notification, waits in the notification centre and takes you to the window when clicked. On macOS and Linux it shows inside VS Code.
+- If you leave a window in front and walk away, it takes about a minute to notice that you are gone. There is no popup while you are using that window, and none for jobs under 15 seconds or ones you stopped.
+- The choices are `off`, `popup` and `popup and sound`. All of this is off at first.
+
+If you use another notifier for Claude, turn one of the two off or you will hear everything twice.
+
+The mark uses a part of VS Code that is not officially open to extensions, so an update could take it away. The rest would carry on.
 
 ## Tokens
 
@@ -85,7 +111,7 @@ before the end, give the time to that point and say so, such as [ETA 10 min: the
 in the task of every subagent.
 ```
 
-It is Claude's own estimate, and often a little short, so treat it as rough. Codex and Gemini runs give no time of their own.
+It is Claude's own estimate, so treat it as rough. The panel keeps each guess beside the time the job really took, in a small file on your computer, to find out how good they are. It does not correct the time yet. Codex and Gemini runs give no time of their own.
 
 ## Better progress from subagents (optional)
 
@@ -99,12 +125,12 @@ each on its own line as SUGGESTION: <one sentence>. Leave these out if a fixed o
 
 ## Good to know
 
-- It only reads files on your computer. It sends nothing anywhere, reads no logins and changes no settings but its own look.
-- Usage comes from the limits Claude Code and Codex last saved, or from the [Claude Code Usage Monitor](https://github.com/CodeZeno/Claude-Code-Usage-Monitor)'s copy if that is newer. Gemini saves no limits itself, so its bars need the Usage Monitor running with Antigravity switched on. Without it only Gemini's runs are counted.
+- It sends nothing anywhere and reads no logins. Of the tools' files it changes none, and of your settings only its own. It keeps a few small files in its own VS Code storage: which windows are open, today's work, and the time guesses.
+- Usage comes from the limits Claude Code and Codex last saved, or from the [Claude Code Usage Monitor](https://github.com/CodeZeno/Claude-Code-Usage-Monitor)'s copy if that is newer. Gemini saves no limits itself, so its bars need the Usage Monitor running with Antigravity switched on. Without it only Gemini's runs are counted, and the card says to open it. Numbers over 10 minutes old say how old they are.
 - Gemini is read from Antigravity and its command line, `agy`.
 - The files it reads are the tools' own and undocumented, so an update to one of them can break a card until this is adjusted.
 - "Needs your OK" relies on Claude's session status, or on the Claude Notifier hook where it is installed.
-- A Claude chat belongs to a window when it was opened in that folder, or has changed files or run commands there during its current task. A Codex or Gemini run belongs to a window when it ran inside that folder, or a Claude chat there started it.
+- A Claude chat belongs to a window when it was opened in that folder, or has changed files or run commands there during its current task. A Codex or Gemini run belongs to a window when it ran inside that folder, or a Claude chat there started it. For the Windows card, the mark and the popups, a chat counts only for the window it was opened in, unless that one is closed.
 
 ## Build it yourself
 

@@ -8,7 +8,7 @@ import type { Agent, Call, Eta, Step } from '../vendor/types'
 import { Burn, tokensIn } from './burn'
 import { folderIn, helpersIn } from './helpers'
 import type { HelperCall } from './helpers'
-import { GAP, Tail, withoutEta, describe, isInside, list, parse, readText, short, spoken, stat } from './util'
+import { GAP, Tail, withoutEta, describe, isAlive, isInside, list, parse, readText, short, spoken, stat } from './util'
 
 const TIME = /(?:about |around |~|≈)?[ \t]*(\d{1,4}(?:\.\d)?)(?:[ \t]*(?:-|–|to)[ \t]*(\d{1,4}))?[ \t]*(minutes?|mins?|m|hours?|hrs?|h)\b/.source
 const SAID = [
@@ -51,6 +51,8 @@ export class Talk {
   percentAt: number | undefined
   doing = ''
   eta: Eta | undefined
+  /** The first and the last time it gave for the present job, and how often it gave one. */
+  guess: { first: Eta; last: Eta; count: number; isAsked?: true } | undefined
   helpers: HelperCall[] = []
   /** Where it changed files or ran commands, and when last: a conversation can work on a project it was not opened in. */
   readonly places = new Map<string, number>()
@@ -167,6 +169,7 @@ export class Talk {
     if (isNew && !this.isAgent) {
       this.burn.reset()
       this.eta = undefined
+      this.guess = undefined
     }
     const words = short(spoken(text), 280)
     if (words) this.prompt = words
@@ -185,7 +188,7 @@ export class Talk {
     for (const x of content) {
       if (x?.type === 'text' && String(x.text ?? '').trim()) {
         this.said = String(x.text)
-        this.eta = etaIn(this.said, at) ?? this.eta
+        this.guessed(etaIn(this.said, at))
         const told = progressIn(this.said)
         if (told) {
           if (told.percent !== this.percent) this.percentAt = at
@@ -200,9 +203,16 @@ export class Talk {
     if (why === 'refusal') this.end(at, 'abgelehnt')
   }
 
+  private guessed(eta: Eta | undefined): void {
+    if (!eta) return
+    this.eta = eta
+    this.guess = { ...(this.guess ?? { first: eta }), last: eta, count: (this.guess?.count ?? 0) + 1 }
+  }
+
   private used(id: string, tool: string, input: Record<string, unknown>, at: number): void {
     if (this.calls.some(c => c.id === id)) return
-    if (typeof input.description === 'string') this.eta = etaIn(input.description, at) ?? this.eta
+    if (typeof input.description === 'string') this.guessed(etaIn(input.description, at))
+    if (this.guess && ASKS.test(tool)) this.guess.isAsked = true
     this.calls = [...this.calls, { id, tool, detail: describe(input), startedAt: at, state: 'läuft' as const }].slice(-60)
     if (!isBookkeeping(tool)) this.count += 1
     if (tool === 'SubagentHandback' && typeof input.message === 'string') this.handedIn = input.message
@@ -228,16 +238,6 @@ export class Talk {
 }
 
 type Open = { talk: Talk; tail: Tail; file: string; agents: Map<string, { talk: Talk; tail: Tail; meta: any; mtime: number }>; info: any; stamp: string }
-
-const isAlive = (pid: unknown): boolean => {
-  if (typeof pid !== 'number') return false
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}
 
 const DAY = 86_400_000
 
@@ -346,6 +346,9 @@ export class Claude {
     const isResting = isBusy && !isAsking && talk.turnEndedAt !== undefined && flippedAt <= talk.turnEndedAt
     const turnStartedAt = isResting ? talk.turnEndedAt! : isBusy && (talk.turnEndedAt !== undefined || !talk.turnAt) ? flippedAt : talk.turnAt
     const current = isBusy ? running : []
+    // Work left in the background can go on after the turn; a session that was only opened again ended nothing.
+    const doneAt = isBusy || talk.turnEndedAt === undefined ? undefined : talk.turnEndedAt >= (Number(info.startedAt) || Infinity) ? Math.max(talk.turnEndedAt, flippedAt) : talk.turnEndedAt
+    if (isAsking && talk.guess) talk.guess.isAsked = true
     const agents: Agent[] = []
     for (const [id, a] of [...o.agents].sort((x, z) => x[1].talk.firstAt - z[1].talk.firstAt)) {
       const t = a.talk
@@ -410,6 +413,9 @@ export class Claude {
       agents,
       ...(talk.burn.tokens && { tokens: talk.burn.tokens }),
       taskAt: talk.taskAt,
+      lastAt: talk.lastAt,
+      ...(doneAt !== undefined && { doneAt, said: short(reportIn(talk.said), 160) }),
+      ...(talk.guess && { guess: talk.guess }),
       updatedAt: isBusy ? turnStartedAt : (talk.turnEndedAt ?? flippedAt),
     }
   }

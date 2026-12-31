@@ -37,6 +37,17 @@ export const describe = (input: Record<string, unknown>): string => {
   return short(withoutEta(str('toolSummary', 'description', 'title', 'command', 'CommandLine', 'pattern', 'Query', 'query', 'url', 'skill')), 90)
 }
 
+/** Whether a program with this number still runs. */
+export const isAlive = (pid: unknown): boolean => {
+  if (typeof pid !== 'number') return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+
 export const stat = async (path: string): Promise<{ mtimeMs: number; size: number } | null> => fs.stat(path).catch(() => null)
 export const list = async (path: string): Promise<string[]> => fs.readdir(path).catch(() => [])
 /** A whole file, unless it is bigger than anything it could sensibly be. */

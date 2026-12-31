@@ -1,5 +1,5 @@
 // Brings together what Claude says of a helper it called and what the helper's own files say of the same run.
-import type { Agent, Role } from '../vendor/types'
+import type { Agent, Role, Tokens } from '../vendor/types'
 import { nextNr, roleOf } from '../vendor/agents'
 import { isInside, short } from './util'
 import type { HelperCall } from './helpers'
@@ -8,7 +8,9 @@ import type { HelperCall } from './helpers'
  * A run as the tool's own files tell it, and the folders it was held in as far as they are known. `isHelper` says whether
  * a program started it, where the tool tells; `session` is the conversation that called it.
  */
-export type Guest = { agent: Agent; folders: string[]; isHelper?: boolean; session?: string }
+export type Guest = { agent: Agent; folders: string[]; isHelper?: boolean; session?: string; past?: Stretch[] }
+/** An earlier task in the same conversation. */
+export type Stretch = { from: number; to: number; tokens?: Tokens }
 
 const EARLY = 10_000
 const LATE = 180_000
@@ -65,6 +67,7 @@ export const mergeGuests = (calls: HelperCall[], runs: Guest[], cwdOf: (session:
     const match = matched.get(id)
     const own = match?.agent
     const { session, brief } = call
+    const past = match?.past?.length ? { past: match.past } : {}
     const folders = [...(match?.folders ?? []), ...(call.folder ? [call.folder] : []), ...(cwd ? [cwd] : [])]
     const named = call.description ? { description: call.description, role: tradeOf(call.description, brief) } : {}
     const state = call.endedAt === undefined ? 'läuft' : call.isFailed ? 'fehler' : 'fertig'
@@ -73,7 +76,7 @@ export const mergeGuests = (calls: HelperCall[], runs: Guest[], cwdOf: (session:
     if (own) {
       const isOver = own.state !== 'läuft' && call.endedAt === undefined && own.endedAt !== undefined && Date.now() - own.endedAt > 120_000
       const { endedAt: _endedAt, ...rest } = own
-      merged.push({ session, folders, agent: isOver ? { ...own, ...named, id } : { ...rest, ...named, id, state, ...(call.endedAt !== undefined && { endedAt: call.endedAt }) } })
+      merged.push({ session, folders, ...past, agent: isOver ? { ...own, ...named, id } : { ...rest, ...named, id, state, ...(call.endedAt !== undefined && { endedAt: call.endedAt }) } })
     } else {
       merged.push({ session, folders, agent: {
         id,
