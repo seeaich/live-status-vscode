@@ -52,6 +52,19 @@ export const stat = async (path: string): Promise<{ mtimeMs: number; size: numbe
 export const list = async (path: string): Promise<string[]> => fs.readdir(path).catch(() => [])
 /** A whole file, unless it is bigger than anything it could sensibly be. */
 export const readText = async (path: string, most = 20_000_000): Promise<string | null> => ((await stat(path))?.size ?? Infinity) > most ? null : fs.readFile(path, 'utf8').catch(() => null)
+/** The last few words of a file. */
+export const readEnd = async (path: string, size: number): Promise<string> => {
+  const file = await fs.open(path, 'r').catch(() => null)
+  if (!file) return ''
+  try {
+    const { buffer, bytesRead } = await file.read(Buffer.alloc(80), 0, 80, Math.max(0, size - 80))
+    return buffer.toString('utf8', 0, bytesRead)
+  } catch {
+    return ''
+  } finally {
+    await file.close()
+  }
+}
 export const parse = (s: string | null): any => {
   if (!s) return null
   try {

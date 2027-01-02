@@ -102,7 +102,7 @@ export const crewOf = (s: Snapshot, at: number): Crew => {
       if (found.mood === 'schläft')
         return { ...found, ...own, doing: turnEndedAt ? `${outcome === 'abgebrochen' ? 'Stopped' : outcome === 'API-Fehler' ? 'Failed' : 'Finished'} ${since(at - turnEndedAt)}` : 'Ready', note: prompt && `“${prompt}”` }
       if (found.mood === 'fragt') return { ...found, ...own, doing: 'Needs your OK' }
-      if (phase === 'wartet') return { ...found, ...own, mood: 'kaffee', doing: prompt || 'Waiting', note: 'Waiting for background work' }
+      if (phase === 'wartet') return { ...found, ...own, mood: 'kaffee', doing: x.background?.[0]?.what ?? (prompt || 'Waiting'), note: x.background ? `Running in the background${x.background.length > 1 ? `, with ${x.background.length - 1} more` : ''}` : 'Waiting for background work' }
       if (outcome) return { ...found, ...own, mood: 'kaffee', doing: prompt || 'Waiting', note: 'No connection to Claude, trying again', ticks: Math.max(0, at - x.status.turnStartedAt) }
       const hasStep = x.steps.some(p => p.status === 'in_progress')
       return { ...found, ...own, ...(hasStep || !prompt ? { note: hasStep ? plainly(found.note) : '', doing: hasStep ? found.doing : plainly(found.doing) } : { doing: prompt, note: plainly(found.doing) }) }

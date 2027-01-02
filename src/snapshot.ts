@@ -13,6 +13,8 @@ export type Session = {
   running: Call[]
   recent: Call[]
   agents: Agent[]
+  /** Commands it left running, the oldest first, also after its turn. */
+  background?: { what: string; startedAt: number }[]
   /** Its own, without its agents', since the person last gave it something to do. */
   tokens?: Tokens
   /** When the person last sent something: what ended before belongs to an earlier task. */

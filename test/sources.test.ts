@@ -255,6 +255,45 @@ test('a session on disk, with an agent, and the approval signal', async () => {
   assert.equal((await claude.read(null))[0]?.agents[0]?.state, 'fertig')
 })
 
+test('a command in the background keeps an idle session at work until it is over', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'home-'))
+  const talk = path.join(home, 'projects', 'C--P')
+  fs.mkdirSync(talk, { recursive: true })
+  fs.mkdirSync(path.join(home, 'sessions'))
+  const now = Date.now()
+  const at = (s: number, o: object): string => `${JSON.stringify({ ...o, timestamp: new Date(now + s * 1000).toISOString() })}\n`
+  const out = path.join(home, 'b1.output')
+  const session = (startedAt: number): void => fs.writeFileSync(path.join(home, 'sessions', `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: 'sid', cwd: 'C:\\P', status: 'idle', startedAt, statusUpdatedAt: now - 38_000 }))
+  const write = (command: string): void => {
+    fs.writeFileSync(out, 'collecting\n')
+    fs.writeFileSync(path.join(talk, 'sid.jsonl'), at(-60, person(0, 'Go')) + at(-50, uses(0, 'b', 'Bash', { command, description: 'Full test run [ETA 75 min: second run]', run_in_background: true })) + at(-49, result(0, 'b', { toolUseResult: { backgroundTaskId: 'b1', backgroundOutputPath: out } })) + at(-40, { ...says(0, 'It is running.') }))
+  }
+  const read = async (c = new Claude(home)): Promise<any> => (await c.read(null))[0]
+  session(now - 90_000)
+  write('python run_tests.py')
+  const claude = new Claude(home)
+  const s = await read(claude)
+  assert.deepEqual([s.status.phase, s.doneAt, s.background[0].what, s.status.turnStartedAt, s.status.eta?.left], ['wartet', undefined, 'Full test run', now - 50_000, 'second run'])
+  // Its output says that it is over, and then that is when the job was.
+  fs.appendFileSync(out, '5 passed\n\n[exited with code 0]\n')
+  const over = await read(claude)
+  assert.equal(over.status.phase, 'bereit')
+  assert.ok(over.doneAt >= now - 1000)
+  // Of an earlier run of the program none is left, a server is nothing to wait for, and one can be stopped.
+  write('python run_tests.py')
+  session(now - 10_000)
+  assert.equal((await read()).status.phase, 'bereit')
+  session(now - 90_000)
+  for (const c of ['npm run dev', 'cd app && python -m app.serve > x.log']) {
+    write(c)
+    assert.equal((await read()).status.phase, 'bereit', c)
+  }
+  write('python run_tests.py tests/server')
+  assert.equal((await read()).status.phase, 'wartet')
+  fs.appendFileSync(path.join(talk, 'sid.jsonl'), at(-30, uses(0, 'k', 'TaskStop', { task_id: 'b1' })) + at(-29, result(0, 'k')) + at(-28, says(0, 'Stopped.')))
+  assert.equal((await read()).status.phase, 'bereit')
+})
+
 test('paths and words', () => {
   assert.ok(isInside('C:\\Code\\Shop\\_helper\\x', 'c:\\code\\shop'))
   assert.ok(!isInside('C:\\Code\\Shop-work', 'C:\\Code\\Shop'))

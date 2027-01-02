@@ -133,7 +133,7 @@ export const windowRows = (open: Open[], here: string, sessions: Session[], runs
     if (busy.length || running.length || (end && now - end.at < SETTLE)) {
       const etas = busy.flatMap(s => (s.status.eta ? [s.status.eta.at + s.status.eta.ms] : []))
       const first = busy[0]
-      const text = first ? (first.steps.find(x => x.status === 'in_progress')?.content ?? (first.status.prompt || first.title)) : (running[0]?.agent.description ?? end?.text ?? '')
+      const text = first ? ((first.status.phase === 'wartet' && first.background?.[0]?.what) || (first.steps.find(x => x.status === 'in_progress')?.content ?? (first.status.prompt || first.title))) : (running[0]?.agent.description ?? end?.text ?? '')
       return { ...base, state: 'work', text, ...(etas.length && etas.length === busy.length && { eta: Math.max(...etas) }) }
     }
     if (!end) return { ...base, state: 'idle', text: 'Nothing running' }

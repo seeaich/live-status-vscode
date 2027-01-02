@@ -28,7 +28,7 @@ It needs VS Code 1.106 or newer. It is built and used on Windows; macOS and Linu
 | Card | What is on it |
 |---|---|
 | **LLMs** | One box each for Claude, Codex and Gemini: how many are working here, or in which other project, and how much of the plan is used. The switch beside the title picks one line, three boxes, or every limit with its reset. |
-| **Agents** | When to come back, if Claude gave a time (see [below](#when-to-come-back-optional)). Every working Claude chat, its subagents, and Codex and Gemini runs, grouped under their LLM. Each has its task, current step, tokens, clock and time left. The colour tells the job, whichever LLM does it. Click one for its last steps and report. |
+| **Agents** | When to come back, if Claude gave a time (see [below](#when-to-come-back-optional)). Every working Claude chat, commands it left running in the background, its subagents, and Codex and Gemini runs, grouped under their LLM. Each has its task, current step, tokens, clock and time left. The colour tells the job, whichever LLM does it. Click one for its last steps and report. |
 | **Project** | How far your plan is, in its own words. Click for all phases. |
 | **Waiting for you** | Only there when your plan says something waits for you. |
 | **Suggestions** | `SUGGESTION:` lines in agents' reports. Click to review them. |
@@ -60,7 +60,7 @@ The Windows card lists them as soon as two are open, and a click takes you there
 
 - **The name.** A finished window is called "✅ Recipe app" in the taskbar until you have been in it for a few seconds. One that needs you, or stopped with an error, gets ❗. Keep the rest of your own `window.title` if you have one and just put `${liveStatus}` in front.
 - **The number** on the VS Code taskbar icon (Windows only) counts the windows that are finished or need you. Hover over the icon to see which: Windows tints their previews until you open them. It is green, or amber when at least one needs you.
-- **The popup** comes once, when everything in that window is over: the chat, its subagents, its background work, and Codex and Gemini runs. On Windows it is a normal notification, waits in the notification centre and takes you to the window when clicked. On macOS and Linux it shows inside VS Code.
+- **The popup** comes once, when everything in that window is over: the chat, its subagents, its background work, and Codex and Gemini runs. A development server left running does not count. On Windows it is a normal notification, waits in the notification centre and takes you to the window when clicked. On macOS and Linux it shows inside VS Code.
 - If you leave a window in front and walk away, it takes about a minute to notice that you are gone. There is no popup while you are using that window, and none for jobs under 15 seconds or ones you stopped.
 - The choices are `off`, `popup` and `popup and sound`. All of this is off at first.
 
@@ -142,4 +142,4 @@ code --install-extension dist/claude-live-status.vsix --force
 
 ## Licence
 
-[MIT](LICENSE), as the original. The drawings are from Claude Live Status and busy-clawd, and JSON5 reads the plan; their licences are in [licenses](licenses). Tones: "100 CC0 SFX" by rubberduck (CC0).
+[MIT](LICENSE), as the original. The drawings are from Claude Live Status and busy-clawd, and JSON5 reads the plan; their licences are in [licenses](licenses). The tones were made for this panel.

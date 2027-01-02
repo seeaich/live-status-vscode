@@ -8,7 +8,7 @@ import type { Agent, Call, Eta, Step } from '../vendor/types'
 import { Burn, tokensIn } from './burn'
 import { folderIn, helpersIn } from './helpers'
 import type { HelperCall } from './helpers'
-import { GAP, Tail, withoutEta, describe, isAlive, isInside, list, parse, readText, short, spoken, stat } from './util'
+import { GAP, Tail, withoutEta, describe, isAlive, isInside, list, parse, readEnd, readText, short, spoken, stat } from './util'
 
 const TIME = /(?:about |around |~|≈)?[ \t]*(\d{1,4}(?:\.\d)?)(?:[ \t]*(?:-|–|to)[ \t]*(\d{1,4}))?[ \t]*(minutes?|mins?|m|hours?|hrs?|h)\b/.source
 const SAID = [
@@ -25,6 +25,14 @@ export const etaIn = (text: string, at: number): Eta | undefined => {
   const ms = Number(found[2] ?? found[1]) * (/^h/i.test(found[3]!) ? 3_600_000 : 60_000)
   return ms > 0 && ms <= 86_400_000 ? { at, ms, left: short(found[4] ?? '', 90) } : undefined
 }
+
+/** A command that runs until it is stopped, such as a development server: nobody waits for it to finish. */
+const STAYS = /\b(?:serve|runserver|uvicorn|gunicorn|\w+\.server|server\.(?:js|mjs|ts|py)|nodemon|flask run|next dev|(?:npm|pnpm|yarn|bun) (?:run )?(?:dev|start|preview|watch))\b|(?:^|[;&|]\s*)(?:npx )?vite\s*(?:$|[;&|>]|--(?!help))|\s--watch\b|\btail -[fF]\b/
+/** The last line Claude Code writes under the output of a command in the background. */
+const ENDED = /\[(?:exited with code -?\d+|killed)\]\s*$/
+
+/** A command that goes on by itself, also after the turn. `file` is where its output goes. */
+type Background = { task: string; file: string; what: string; startedAt: number }
 
 const ASKS = /^(AskUserQuestion|ExitPlanMode)$/
 
@@ -63,6 +71,11 @@ export class Talk {
   /** Agents and commands in the background that reported back, by the call that started them. */
   readonly over = new Map<string, { at: number; isOk: boolean }>()
 
+  readonly background = new Map<string, Background>()
+  /** When the last command in the background was over. */
+  backgroundEndedAt = 0
+  private readonly stays = new Set<string>()
+
   readonly burn = new Burn()
 
   /** An agent's file is one job from beginning to end; a conversation goes from one to the next. */
@@ -92,6 +105,10 @@ export class Talk {
     this.steps = stampSteps(this.steps, next, at)
   }
 
+  backgroundEnds(id: string, at: number): void {
+    if (this.background.delete(id)) this.backgroundEndedAt = Math.max(this.backgroundEndedAt, at)
+  }
+
   private helperEnds(id: string, at: number, isOk: boolean): void {
     this.helpers = this.helpers.map(h => (h.call === id && h.endedAt === undefined ? { ...h, endedAt: at, ...(!isOk && { isFailed: true }) } : h))
   }
@@ -104,6 +121,7 @@ export class Talk {
       if (!id || !status || !/completed|failed|killed|stopped/.test(status)) continue
       if (!this.over.has(id)) this.over.set(id, { at, isOk: status === 'completed' })
       this.helperEnds(id, at, status === 'completed')
+      this.backgroundEnds(id, at)
     }
   }
 
@@ -147,6 +165,8 @@ export class Talk {
         for (const old of this.places.keys()) if (this.places.size > 60) this.places.delete(old)
       }
       const result = j.toolUseResult
+      if (result?.backgroundTaskId && !this.over.has(id) && !this.stays.has(id))
+        this.background.set(id, { task: String(result.backgroundTaskId), file: String(result.backgroundOutputPath ?? ''), what: call?.detail || 'Command', startedAt: call?.startedAt ?? at })
       if (!result?.backgroundTaskId && !result?.isAsync) {
         this.helperEnds(id, at, state === 'ok')
         if (call?.tool === 'Agent' && !this.over.has(id)) this.over.set(id, { at, isOk: state === 'ok' })
@@ -229,6 +249,9 @@ export class Talk {
     const file = /^(Edit|Write|NotebookEdit)$/.test(tool) ? String(input.file_path ?? input.notebook_path ?? '') : ''
     const place = file ? file.replace(/[\\/][^\\/]*$/, '') : folderIn(command)
     if (place) this.going.set(id, place)
+    if (STAYS.test(command)) this.stays.add(id)
+    // Not every one that is stopped reports back.
+    if (tool === 'TaskStop' || tool === 'KillShell') for (const [k, b] of this.background) if (b.task === (input.task_id ?? input.shell_id)) this.backgroundEnds(k, at)
     const found = /^(Bash|PowerShell|Monitor)$/.test(tool) ? helpersIn(command) : []
     found.forEach(({ brand, brief }, i) => this.helpers.push({ id: i ? `${id}#${i}` : id, call: id, brand, session: this.id, description: found.length > 1 ? '' : short(withoutEta(String(input.description ?? '')), 90), brief: short(brief, 900), folder: folderIn(command), startedAt: at }))
     // Of those that are over the last ones do; one still running is never let go.
@@ -308,6 +331,7 @@ export class Claude {
       o.info = info
       for (const line of await o.tail.read()) if (!line.isSidechain) o.talk.add(line)
       await this.readAgents(o)
+      await this.readBackground(o)
       sessions.push(this.sessionOf(o, asked))
     }
     return sessions.sort((a, b) => Number(b.status.phase !== 'bereit') - Number(a.status.phase !== 'bereit') || b.updatedAt - a.updatedAt)
@@ -334,20 +358,37 @@ export class Claude {
     }
   }
 
+  /** Some end without a word: with the program that ran them, or stopped by the person. */
+  private async readBackground({ talk, info }: Open): Promise<void> {
+    for (const [id, b] of [...talk.background]) {
+      if (b.startedAt < (Number(info.startedAt) || 0)) {
+        talk.background.delete(id)
+        continue
+      }
+      if (!b.file) continue
+      const at = await stat(b.file)
+      if (!at) talk.background.delete(id)
+      else if (ENDED.test(await readEnd(b.file, at.size))) talk.backgroundEnds(id, at.mtimeMs)
+    }
+  }
+
   private sessionOf(o: Open, asked: { session: string; at: number } | null): Session {
     const { talk, info } = o
     const now = Date.now()
-    const isBusy = info.status !== undefined ? info.status !== 'idle' : talk.turnEndedAt === undefined && now - talk.lastAt < 600_000
+    const isTurn = info.status !== undefined ? info.status !== 'idle' : talk.turnEndedAt === undefined && now - talk.lastAt < 600_000
+    // The session calls itself idle once its turn is over, whatever it left running.
+    const background = [...talk.background.values()].sort((a, b) => a.startedAt - b.startedAt)
+    const isBusy = isTurn || background.length > 0
     const running = talk.calls.filter(c => c.state === 'läuft')
-    const isAsking = isBusy && ((info.status !== 'busy' && /wait|ask|input|permission|approval/i.test(String(info.status ?? ''))) || running.some(c => ASKS.test(c.tool)) || (asked?.session === talk.id && asked.at > talk.lastAt))
+    const isAsking = isTurn && ((info.status !== 'busy' && /wait|ask|input|permission|approval/i.test(String(info.status ?? ''))) || running.some(c => ASKS.test(c.tool)) || (asked?.session === talk.id && asked.at > talk.lastAt))
     // Where the file is behind, the session's own word on when it began or ended counts.
     const flippedAt = Number(info.statusUpdatedAt) || talk.lastAt
     // Its turn over but the session still busy, only what it left running in the background goes on.
-    const isResting = isBusy && !isAsking && talk.turnEndedAt !== undefined && flippedAt <= talk.turnEndedAt
-    const turnStartedAt = isResting ? talk.turnEndedAt! : isBusy && (talk.turnEndedAt !== undefined || !talk.turnAt) ? flippedAt : talk.turnAt
-    const current = isBusy ? running : []
+    const isResting = isBusy && !isAsking && (!isTurn || (talk.turnEndedAt !== undefined && flippedAt <= talk.turnEndedAt))
+    const turnStartedAt = isResting ? (background[0]?.startedAt ?? talk.turnEndedAt!) : isBusy && (talk.turnEndedAt !== undefined || !talk.turnAt) ? flippedAt : talk.turnAt
+    const current = isTurn ? running : []
     // Work left in the background can go on after the turn; a session that was only opened again ended nothing.
-    const doneAt = isBusy || talk.turnEndedAt === undefined ? undefined : talk.turnEndedAt >= (Number(info.startedAt) || Infinity) ? Math.max(talk.turnEndedAt, flippedAt) : talk.turnEndedAt
+    const doneAt = isBusy || talk.turnEndedAt === undefined ? undefined : talk.turnEndedAt >= (Number(info.startedAt) || Infinity) ? Math.max(talk.turnEndedAt, flippedAt, talk.backgroundEndedAt) : talk.turnEndedAt
     if (isAsking && talk.guess) talk.guess.isAsked = true
     const agents: Agent[] = []
     for (const [id, a] of [...o.agents].sort((x, z) => x[1].talk.firstAt - z[1].talk.firstAt)) {
@@ -399,7 +440,7 @@ export class Claude {
         turnStartedAt,
         ...(!isBusy && { turnEndedAt: talk.turnEndedAt ?? flippedAt }),
         calls: talk.count,
-        outcome: isBusy ? (talk.isCutOff ? 'API-Fehler' : '') : talk.outcome || (talk.turnAt ? 'fertig' : ''),
+        outcome: isBusy ? (isTurn && talk.isCutOff ? 'API-Fehler' : '') : talk.outcome || (talk.turnAt ? 'fertig' : ''),
         stepsBefore: talk.stepsBefore,
         ...(talk.stepAt !== undefined && { stepAt: talk.stepAt }),
         ...(isBusy && talk.eta && { eta: talk.eta }),
@@ -411,6 +452,7 @@ export class Claude {
       ].reverse(),
       recent: talk.calls.filter(c => !isBookkeeping(c.tool)).slice(-3),
       agents,
+      ...(background.length && { background: background.map(({ what, startedAt }) => ({ what, startedAt })) }),
       ...(talk.burn.tokens && { tokens: talk.burn.tokens }),
       taskAt: talk.taskAt,
       lastAt: talk.lastAt,
